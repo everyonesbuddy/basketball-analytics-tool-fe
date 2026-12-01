@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import {
   fetchFantasyConsistency,
   fetchFantasyDraftBoard,
@@ -289,9 +289,9 @@ const readPersistedDraftState = (): PersistedDraftState => {
  * The tools kept in the Personal OS's Sports area, by tab. The rest stay in
  * the code but aren't shown: the sports side had grown too many tools.
  */
-export type SportsSection = "fantasy" | "nba";
+export type SportsSection = "nfl-fantasy" | "nba-fantasy" | "nba";
 const SECTION_TOOLS: Record<SportsSection, { key: FeatureKey; label: string; hint: string }[]> = {
-  fantasy: [
+  "nfl-fantasy": [
     { key: "trade", label: "Trade analyzer", hint: "Is this trade good for you? Value in, value out, and how your lineup changes." },
     { key: "start-sit", label: "Start / sit", hint: "Who to start this week from your roster." },
     { key: "waivers", label: "Waiver wire", hint: "The best players nobody has, for your open spots." },
@@ -302,12 +302,17 @@ const SECTION_TOOLS: Record<SportsSection, { key: FeatureKey; label: string; hin
     { key: "profile", label: "Player", hint: "One player's season, splits and trends." },
     { key: "compare", label: "Compare players", hint: "Two players side by side." },
     { key: "team", label: "Team", hint: "A team's efficiency and what it needs." },
-    { key: "nba-fantasy", label: "NBA fantasy & trades", hint: "Points-league values, trades and roster comparisons." },
   ],
+  "nba-fantasy": [{ key: "nba-fantasy", label: "NBA fantasy & trades", hint: "Points-league values, trades and roster comparisons." }],
 };
 
-const Dashboard = ({ section }: { section?: SportsSection } = {}) => {
+/**
+ * lead: a tool shown first in the section's tab bar that lives outside this
+ * component (NFL fantasy's "My league").
+ */
+const Dashboard = ({ section, lead }: { section?: SportsSection; lead?: { label: string; hint: string; node: ReactNode } } = {}) => {
   const [activeFeature, setActiveFeature] = useState<FeatureKey>(section ? SECTION_TOOLS[section][0].key : "profile");
+  const [onLead, setOnLead] = useState(Boolean(lead));
   const [healthToast, setHealthToast] = useState("");
   const [playerId, setPlayerId] = useState("1966");
   const [playerBId, setPlayerBId] = useState("3945274");
@@ -1255,16 +1260,36 @@ const Dashboard = ({ section }: { section?: SportsSection } = {}) => {
     <main className={section ? "os-sports-tools" : "dashboard-shell app-shell"}>
       {tools ? (
         <div className="os-sports-tools__bar">
-          <div className="os-seg" role="tablist" aria-label="Tools">
-            {tools.map((t) => (
-              <button key={t.key} type="button" role="tab" aria-selected={activeFeature === t.key} className={activeFeature === t.key ? "on" : ""} onClick={() => setActiveFeature(t.key)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-          {tool ? <p className="os-small os-muted os-flat">{tool.hint}</p> : null}
+          {/* One tool and nothing else: no tab bar, just what it does. */}
+          {tools.length > 1 || lead ? (
+            <div className="os-seg" role="tablist" aria-label="Tools">
+              {lead ? (
+                <button type="button" role="tab" aria-selected={onLead} className={onLead ? "on" : ""} onClick={() => setOnLead(true)}>
+                  {lead.label}
+                </button>
+              ) : null}
+              {tools.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={!onLead && activeFeature === t.key}
+                  className={!onLead && activeFeature === t.key ? "on" : ""}
+                  onClick={() => {
+                    setOnLead(false);
+                    setActiveFeature(t.key);
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {onLead && lead ? <p className="os-small os-muted os-flat">{lead.hint}</p> : tool ? <p className="os-small os-muted os-flat">{tool.hint}</p> : null}
         </div>
       ) : null}
+      {onLead && lead ? lead.node : (
+      <>
       {!section ? (
       <nav className="app-sidebar" aria-label="Feature navigation">
         <div className="app-sidebar__brand">
@@ -1622,6 +1647,8 @@ const Dashboard = ({ section }: { section?: SportsSection } = {}) => {
           )}
         </div>
       </div>
+      </>
+      )}
     </main>
   );
 };
