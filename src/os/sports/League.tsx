@@ -3,7 +3,7 @@ import os, { errorText } from "../api";
 import { Card, ErrorNote, Loading } from "../Bits";
 import { useLoad } from "../useLoad";
 import { FLEX_OK, POSITIONS, SLOTS, STARTING } from "./leagueTypes";
-import type { Brief, FoundPlayer, League, LeagueView, Report, RosterPlayer, Side, Slot, Team } from "./leagueTypes";
+import type { Brief, FoundPlayer, League, LeagueView, Projection, Report, RosterPlayer, Side, Slot, Team } from "./leagueTypes";
 
 /**
  * NFL fantasy: your league with every team's full roster (starters, bench,
@@ -95,7 +95,11 @@ function Who({ p }: { p: Brief | null }) {
     <span>
       <strong>{p.name}</strong> <span className="os-muted os-small">{POS_LABEL[p.position] || p.position}{p.team ? ` · ${p.team}` : ""}</span>
       {p.injury && <span className="os-tag os-tag--warn" style={{ marginLeft: 6 }}>{p.injury}</span>}
-      {p.noGame && <span className="os-tag" style={{ marginLeft: 6 }}>No game</span>}
+      {p.noGame ? (
+        <span className="os-tag os-fl-bye" style={{ marginLeft: 6 }}>Bye</span>
+      ) : p.byeWeeks?.length ? (
+        <span className="os-tag os-fl-bye" style={{ marginLeft: 6 }}>Bye wk {p.byeWeeks.join(", ")}</span>
+      ) : null}
       {p.source === "recent" && <span className="os-small os-muted"> (recent form)</span>}
     </span>
   );
@@ -360,6 +364,14 @@ function BenchCard({ side }: { side: Side }) {
 
 // ── Rosters ────────────────────────────────────────────────────────────────
 
+/** This week's status next to a rostered player: Bye, or the injury (IR, Out, Questionable…). */
+function WeekTag({ w }: { w?: Projection }) {
+  if (!w) return null;
+  if (w.source === "bye") return <span className="os-tag os-fl-bye" style={{ marginLeft: 6 }}>Bye</span>;
+  if (w.injuryLabel) return <span className="os-tag os-tag--warn" style={{ marginLeft: 6 }}>{w.injuryLabel}</span>;
+  return null;
+}
+
 const slotsFor = (position: string): Slot[] => [...(STARTING.includes(position as Slot) ? [position as Slot] : []), ...(FLEX_OK.includes(position) ? (["FLEX"] as Slot[]) : []), "BE", "IR"];
 
 function RostersTab({ v, reload }: { v: LeagueView; reload: () => void }) {
@@ -397,7 +409,7 @@ function RostersTab({ v, reload }: { v: LeagueView; reload: () => void }) {
           title={
             <input className="os-input os-fl-name" defaultValue={team.name} key={team._id} onBlur={(e) => e.target.value.trim() && e.target.value !== team.name && save({ name: e.target.value.trim() })} />
           }
-          sub={`${team.players.length} of ${size} players (including IR)`}
+          sub={`${team.players.length} of ${size} players (including IR)${v.currentWeek ? ` · projections for week ${v.currentWeek}` : ""}`}
           right={
             team.mine ? <span className="os-tag os-tag--ok">Your team</span> : <button className="os-btn os-btn--small" onClick={() => save({ mine: true })}>This is my team</button>
           }
@@ -420,7 +432,9 @@ function RostersTab({ v, reload }: { v: LeagueView; reload: () => void }) {
                     </td>
                     <td>
                       <strong>{p.name}</strong> <span className="os-muted os-small">{POS_LABEL[p.position] || p.position}{p.proTeam ? ` · ${p.proTeam}` : ""}</span>
+                      <WeekTag w={v.projections?.[p.playerId]} />
                     </td>
+                    <td className="os-num os-small">{v.projections?.[p.playerId] ? pts(v.projections[p.playerId].points) : ""}</td>
                     <td className="os-num">
                       <button className="os-btn os-btn--ghost os-btn--small" onClick={() => setPlayers(team.players.filter((x) => x.playerId !== p.playerId))} aria-label={`Remove ${p.name}`}>
                         Remove
@@ -498,7 +512,7 @@ function PlayerSearch({ v, team, onAdd }: { v: LeagueView; team: Team; onAdd: (p
               <div>
                 <strong>{p.name}</strong> <span className="os-muted os-small">{POS_LABEL[p.position] || p.position}{p.proTeam ? ` · ${p.proTeam}` : ""}</span>
                 <div className="os-small os-muted">
-                  {p.week.source === "no_game" ? "No game this week" : p.week.source === "out" ? p.week.injuryLabel || "Out" : `${pts(p.week.points)} this week`}
+                  {p.week.source === "bye" ? "Bye this week" : p.week.source === "out" ? p.week.injuryLabel || "Out" : `${pts(p.week.points)} this week`}
                   {p.week.injuryLabel && p.week.source !== "out" ? ` · ${p.week.injuryLabel}` : ""}
                   {p.onTeam ? ` · on ${p.onTeam}` : " · free agent"}
                 </div>

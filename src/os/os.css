@@ -775,3 +775,4 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
   .os-fl-score strong { font-size: 1.4rem; }
   .os-fl-slots td, .os-fl-slots th { padding: 4px; font-size: 0.8rem; }
 }
+.os-fl-bye { background: #ede9fe; color: #5b21b6; }

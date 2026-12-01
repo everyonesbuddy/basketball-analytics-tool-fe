@@ -31,15 +31,16 @@ export type LeagueView = {
   league: League;
   problems: Record<string, string[]>;
   currentWeek: number | null;
+  projections?: Record<string, Projection>; // this week's, by player id
   slotLabels: Record<Slot, string>;
   scoring: Record<string, string>;
 };
 
-export type Projection = { points: number; source: "week" | "no_game" | "out" | "recent" | "season" | "none"; injury?: string; injuryLabel?: string };
+export type Projection = { points: number; source: "week" | "bye" | "out" | "recent" | "season" | "none"; bye?: boolean; byeWeek?: number; injury?: string; injuryLabel?: string };
 
 export type FoundPlayer = { playerId: number; name: string; position: string; proTeam: string; ownershipPct: number | null; onTeam: string | null; week: Projection };
 
-export type Brief = { playerId: number; name: string; position: string; team: string; points: number | null; source: string; injury: string | null; noGame: boolean; slot: string };
+export type Brief = { playerId: number; name: string; position: string; team: string; points: number | null; source: string; injury: string | null; noGame: boolean; byeWeeks?: number[]; slot: string };
 
 export type Rank = { rank: number; points: number; of: number; avg: number };
 
