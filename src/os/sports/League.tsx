@@ -287,8 +287,19 @@ function Improve({ r }: { r: Report }) {
   const im = r.improve;
   if (!im) return null;
   return (
-    <Card title="Where to improve" accent="#15803d">
+    <Card title="Where you're strong, where to improve" accent="#15803d">
       <h4 className="os-fl-h">For this game</h4>
+      <p className="os-fl-sub os-fl-sub--ok">Strong: keep these</p>
+      {im.gameStrong?.length ? (
+        <ul className="os-fl-imp">
+          {im.gameStrong.map((g) => (
+            <li key={g.text}>{g.text}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="os-small os-muted">You're not ahead of {im.opponent || "them"} at any spot this week.</p>
+      )}
+      <p className="os-fl-sub os-fl-sub--fix">Improve</p>
       {im.game.length ? (
         <ul className="os-fl-imp">
           {im.game.map((g) => (
@@ -306,6 +317,17 @@ function Improve({ r }: { r: Report }) {
         <p className="os-small os-muted">Your lineup is set and no free agent beats a starter this week.</p>
       )}
       <h4 className="os-fl-h">For the rest of the season</h4>
+      <p className="os-fl-sub os-fl-sub--ok">Strong: don't touch</p>
+      {im.strong?.length ? (
+        <ul className="os-fl-imp">
+          {im.strong.map((x) => (
+            <li key={x.position}>{x.text}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="os-small os-muted">No position in the league's top half yet.</p>
+      )}
+      <p className="os-fl-sub os-fl-sub--fix">Improve</p>
       {im.league.length ? (
         <ul className="os-fl-imp">
           {im.league.map((x) => (
