@@ -75,6 +75,9 @@ export type Report = {
   deadlinePassed: boolean;
   ideas: string[];
   improve?: {
+    gameStrong?: { position: string; text: string }[];
+    strong?: { position: string; rank: number; of: number; points: number; avg: number; lead: number; starters: string[]; text: string; chip: (Brief & { perGame: number }) | null }[];
+    opponent?: string;
     game: { kind: "lineup" | "add"; position: string; text: string; options: (Brief & { gain: number; ownershipPct: number | null })[] }[];
     league: {
       position: string;

@@ -780,3 +780,6 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-fl-imp { margin: 0; padding-left: 18px; display: grid; gap: 10px; font-size: 0.92rem; }
 .os-fl-opts { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; font-size: 0.85rem; }
 .os-fl-opt { display: inline-flex; gap: 6px; align-items: center; }
+.os-fl-sub { margin: 8px 0 4px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.os-fl-sub--ok { color: #15803d; }
+.os-fl-sub--fix { color: #b45309; }
