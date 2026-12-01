@@ -5,6 +5,7 @@ import Dashboard from "../../components/Dashboard";
 import BetsBoard from "../sports/BetsBoard";
 import MyBets from "../sports/MyBets";
 import HowItWorks from "../sports/HowItWorks";
+import FantasyLeague from "../sports/League";
 
 /**
  * Sports in one place: bet ideas from the numbers, the bets you placed, and
@@ -21,7 +22,8 @@ export default function SportsPage() {
         items={[
           ["/sports", "Bets", true],
           ["/sports/my-bets", "My bets"],
-          ["/sports/fantasy", "Fantasy"],
+          ["/sports/league", "My league"],
+          ["/sports/fantasy", "Fantasy tools"],
           ["/sports/nba", "NBA"],
           ["/sports/how", "How it decides"],
         ]}
@@ -29,6 +31,7 @@ export default function SportsPage() {
       <Routes>
         <Route index element={<BetsBoard />} />
         <Route path="my-bets" element={<MyBets />} />
+        <Route path="league" element={<FantasyLeague />} />
         <Route
           path="fantasy"
           element={<Dashboard key="fantasy" section="fantasy" />}

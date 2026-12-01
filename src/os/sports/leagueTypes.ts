@@ -1,0 +1,77 @@
+// NFL fantasy league: settings, rosters and the matchup report (see the backend's utils/os/fantasyLeague).
+
+export type Slot = "QB" | "RB" | "WR" | "TE" | "FLEX" | "DST" | "K" | "BE" | "IR";
+export const SLOTS: Slot[] = ["QB", "RB", "WR", "TE", "FLEX", "DST", "K", "BE", "IR"];
+export const STARTING: Slot[] = ["QB", "RB", "WR", "TE", "FLEX", "DST", "K"];
+export const POSITIONS = ["QB", "RB", "WR", "TE", "DST", "K"] as const;
+export const FLEX_OK = ["RB", "WR", "TE"];
+
+export type RosterPlayer = { playerId: number; name: string; position: string; proTeam: string; slot: Slot };
+export type Team = { _id: string; name: string; mine: boolean; players: RosterPlayer[] };
+
+export type League = {
+  _id: string;
+  name: string;
+  platform: string;
+  teamCount: number;
+  scoringId: 1 | 3 | 4;
+  scoringType: string;
+  slots: Partial<Record<Slot, number>>;
+  maxes: Partial<Record<string, number>>;
+  regularSeasonWeeks: number;
+  playoffTeams: number;
+  playoffRounds: number[];
+  tradeDeadline: string | null;
+  rules: string[];
+  teams: Team[];
+  schedule: { week: number; teamId: string }[];
+};
+
+export type LeagueView = {
+  league: League;
+  problems: Record<string, string[]>;
+  currentWeek: number | null;
+  slotLabels: Record<Slot, string>;
+  scoring: Record<string, string>;
+};
+
+export type Projection = { points: number; source: "week" | "no_game" | "out" | "recent" | "season" | "none"; injury?: string; injuryLabel?: string };
+
+export type FoundPlayer = { playerId: number; name: string; position: string; proTeam: string; ownershipPct: number | null; onTeam: string | null; week: Projection };
+
+export type Brief = { playerId: number; name: string; position: string; team: string; points: number | null; source: string; injury: string | null; noGame: boolean; slot: string };
+
+export type Rank = { rank: number; points: number; of: number; avg: number };
+
+export type Side = {
+  teamId: string;
+  name: string;
+  total: number;
+  starters: { slot: Slot; player: Brief | null }[];
+  bench: Brief[];
+  ir: Brief[];
+  ranks: Record<string, Rank>;
+  strong: (Rank & { position: string })[];
+  weak: (Rank & { position: string })[];
+  flags: { kind: string; text: string }[];
+};
+
+export type Report = {
+  week: number;
+  weeks: number[];
+  label: string;
+  phase: string;
+  projectionsFrom: string;
+  mine: Side;
+  theirs: Side;
+  chance: number;
+  margin: number;
+  edges: { slot: Slot; mine: Brief | null; theirs: Brief | null; diff: number; edge: "mine" | "theirs" | "even" }[];
+  moves: { moves: { start: Brief; sit: Brief | null; gain: number; why: string | null }[]; gain: number; best?: number; current?: number; note?: string };
+  adds: { position: string; replace: Brief | null; options: (Brief & { gain: number; ownershipPct: number | null })[] }[];
+  trades: { position: string; team: string; teamId: string; get: Brief; give: Brief | null; replaces: Brief | null; gain: number }[];
+  tradeDeadline: string | null;
+  deadlinePassed: boolean;
+  ideas: string[];
+  league: { teamId: string; name: string; mine: boolean; total: number; players: number }[];
+};
