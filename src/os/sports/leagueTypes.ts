@@ -74,5 +74,21 @@ export type Report = {
   tradeDeadline: string | null;
   deadlinePassed: boolean;
   ideas: string[];
+  improve?: {
+    game: { kind: "lineup" | "add"; position: string; text: string; options: (Brief & { gain: number; ownershipPct: number | null })[] }[];
+    league: {
+      position: string;
+      rank: number;
+      of: number;
+      points: number;
+      avg: number;
+      gap: number;
+      text: string;
+      replace: (Brief & { perGame: number }) | null;
+      freeAgents: (Brief & { perGame: number; gain: number })[];
+      trades: { team: string; teamId: string; player: Brief & { perGame: number }; gain: number }[];
+    }[];
+    tradeNote: string;
+  };
   league: { teamId: string; name: string; mine: boolean; total: number; players: number }[];
 };
