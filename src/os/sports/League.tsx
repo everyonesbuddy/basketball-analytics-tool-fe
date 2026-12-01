@@ -1,0 +1,606 @@
+import { useState } from "react";
+import os, { errorText } from "../api";
+import { Card, ErrorNote, Loading } from "../Bits";
+import { useLoad } from "../useLoad";
+import { FLEX_OK, POSITIONS, SLOTS, STARTING } from "./leagueTypes";
+import type { Brief, FoundPlayer, League, LeagueView, Report, RosterPlayer, Side, Slot, Team } from "./leagueTypes";
+
+/**
+ * NFL fantasy: your league with every team's full roster (starters, bench,
+ * IR), and the matchup report for the week: the best lineup for your slots,
+ * the head-to-head slot by slot, where both teams rank in the league, free
+ * agents worth adding, lineup changes, and trade ideas.
+ */
+export default function FantasyLeague() {
+  const list = useLoad(() => os.get("/fantasy-leagues").then((r) => r.data as { leagues: { _id: string; name: string }[]; preset: string }));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (list.error) return <ErrorNote text={list.error} />;
+  if (!list.data) return <Loading />;
+  const create = async (preset: boolean) => {
+    setBusy(true);
+    setError("");
+    try {
+      await os.post("/fantasy-leagues", preset ? { preset: true } : { name: "My league" });
+      list.reload();
+    } catch (err) {
+      setError(errorText(err, "Couldn't create the league."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!list.data.leagues.length)
+    return (
+      <Card title="Set up your league" sub="Your league's settings, every team's roster, and a report for each week's matchup.">
+        {error && <ErrorNote text={error} />}
+        <div className="os-row">
+          <button className="os-btn os-btn--primary" disabled={busy} onClick={() => create(true)}>
+            Set up {list.data.preset}
+          </button>
+          <button className="os-btn" disabled={busy} onClick={() => create(false)}>
+            A different league
+          </button>
+        </div>
+        <p className="os-small os-muted">
+          {list.data.preset}: 8 teams, head to head points, PPR. QB, 2 RB, 2 WR, TE, FLEX, D/ST, K, 7 bench and 1 IR. The 8 team names come filled in; you add the players.
+        </p>
+      </Card>
+    );
+  return <LeagueScreen id={list.data.leagues[0]._id} />;
+}
+
+function LeagueScreen({ id }: { id: string }) {
+  const view = useLoad(() => os.get(`/fantasy-leagues/${id}`).then((r) => r.data as LeagueView), id);
+  const [picked, setTab] = useState<"matchup" | "rosters" | "settings" | null>(null);
+  const v = view.data;
+  if (view.error) return <ErrorNote text={view.error} />;
+  if (!v) return <Loading />;
+  // No team marked as yours yet: start on the rosters.
+  const tab = picked || (v.league.teams.some((t) => t.mine) ? "matchup" : "rosters");
+  const filled = v.league.teams.filter((t) => t.players.length).length;
+  return (
+    <div className="os-fl">
+      <div className="os-row os-fl-head">
+        <div>
+          <h2 className="os-card__title">{v.league.name}</h2>
+          <span className="os-small os-muted">
+            {v.league.platform} · {v.league.teamCount} teams · {v.league.scoringType || v.scoring[String(v.league.scoringId)]} · {filled} of {v.league.teams.length} rosters in
+            {v.currentWeek ? ` · NFL week ${v.currentWeek}` : ""}
+          </span>
+        </div>
+        <div className="os-seg">
+          {(["matchup", "rosters", "settings"] as const).map((t) => (
+            <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+              {t === "matchup" ? "This week's matchup" : t === "rosters" ? "Rosters" : "League settings"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === "matchup" && <MatchupTab v={v} reload={view.reload} />}
+      {tab === "rosters" && <RostersTab v={v} reload={view.reload} />}
+      {tab === "settings" && <SettingsTab v={v} reload={view.reload} />}
+    </div>
+  );
+}
+
+// ── Matchup ────────────────────────────────────────────────────────────────
+
+const pts = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toFixed(1));
+const ord = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
+const POS_LABEL: Record<string, string> = { DST: "D/ST" };
+
+function Who({ p }: { p: Brief | null }) {
+  if (!p) return <span className="os-muted">Empty</span>;
+  return (
+    <span>
+      <strong>{p.name}</strong> <span className="os-muted os-small">{POS_LABEL[p.position] || p.position}{p.team ? ` · ${p.team}` : ""}</span>
+      {p.injury && <span className="os-tag os-tag--warn" style={{ marginLeft: 6 }}>{p.injury}</span>}
+      {p.noGame && <span className="os-tag" style={{ marginLeft: 6 }}>No game</span>}
+      {p.source === "recent" && <span className="os-small os-muted"> (recent form)</span>}
+    </span>
+  );
+}
+
+function MatchupTab({ v, reload }: { v: LeagueView; reload: () => void }) {
+  const mine = v.league.teams.find((t) => t.mine);
+  const [week, setWeek] = useState<number>(v.currentWeek || 1);
+  const saved = v.league.schedule.find((s) => s.week === week)?.teamId || "";
+  const [chosen, setChosen] = useState<Record<number, string>>({});
+  const opp = chosen[week] ?? saved;
+  const key = `${week}:${opp}:${v.league.teams.map((t) => t.players.length).join(",")}`;
+  const report = useLoad(() => (mine && opp ? os.get(`/fantasy-leagues/${v.league._id}/matchup`, { params: { week, opp } }).then((r) => r.data.report as Report) : Promise.resolve(null)), key);
+  if (!mine) return <Card title="Which team is yours?">Open Rosters, pick your team and choose "This is my team".</Card>;
+  const pickOpp = async (teamId: string) => {
+    setChosen({ ...chosen, [week]: teamId });
+    if (teamId) {
+      await os.put(`/fantasy-leagues/${v.league._id}/schedule`, { week, teamId });
+      reload();
+    }
+  };
+  const r = report.data;
+  return (
+    <div className="os-fl-grid">
+      <Card>
+        <div className="os-row">
+          <label className="os-small">
+            NFL week{" "}
+            <input className="os-input" type="number" min={1} max={18} value={week} onChange={(e) => setWeek(Math.max(1, Math.min(18, Number(e.target.value) || 1)))} style={{ width: 70 }} />
+          </label>
+          <label className="os-small">
+            {mine.name} vs{" "}
+            <select className="os-input" value={opp} onChange={(e) => pickOpp(e.target.value)}>
+              <option value="">Pick your opponent</option>
+              {v.league.teams.filter((t) => !t.mine).map((t) => (
+                <option key={t._id} value={t._id}>
+                  {t.name}{t.players.length ? "" : " (no roster yet)"}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {!opp && <p className="os-small os-muted">Pick who you play this week. It's saved for the week.</p>}
+      </Card>
+      {report.error && <ErrorNote text={report.error} />}
+      {opp && !r && !report.error && <Loading />}
+      {r && <ReportView r={r} />}
+    </div>
+  );
+}
+
+function ReportView({ r }: { r: Report }) {
+  const fav = r.chance >= 50;
+  return (
+    <>
+      <Card title={r.label} sub={`Projections: ${r.projectionsFrom}.`}>
+        <div className="os-fl-score">
+          <div>
+            <span className="os-small os-muted">{r.mine.name}</span>
+            <strong>{pts(r.mine.total)}</strong>
+          </div>
+          <div className="os-fl-score__mid">
+            <span className={fav ? "os-tag os-tag--ok" : "os-tag os-tag--warn"}>{fav ? `Favored · ${r.chance}%` : `Underdog · ${r.chance}%`}</span>
+            <span className="os-small os-muted">{r.margin >= 0 ? `+${r.margin.toFixed(1)}` : r.margin.toFixed(1)} projected</span>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <span className="os-small os-muted">{r.theirs.name}</span>
+            <strong>{pts(r.theirs.total)}</strong>
+          </div>
+        </div>
+        <p className="os-small os-muted">Win chance is rough: it assumes each starter can land about 40% above or below his projection.</p>
+      </Card>
+
+      <Card title="Game plan" accent="#1d5fd4">
+        <ol className="os-fl-ideas">
+          {r.ideas.map((i) => (
+            <li key={i}>{i}</li>
+          ))}
+        </ol>
+      </Card>
+
+      <Card title="Your lineup" sub={r.moves.moves.length ? `Best lineup projects +${r.moves.gain.toFixed(1)} over the one you set.` : r.moves.note || "The lineup you set is your best one."}>
+        {r.moves.moves.map((m) => (
+          <div key={m.start.playerId} className="os-fl-move">
+            <span className="os-tag os-tag--ok">Start</span> <Who p={m.start} />
+            {m.sit && (
+              <>
+                {" "}
+                <span className="os-tag os-tag--warn">Sit</span> <Who p={m.sit} />
+              </>
+            )}
+            <span className="os-small"> +{m.gain.toFixed(1)}{m.why ? ` · ${m.why}` : ""}</span>
+          </div>
+        ))}
+        <SlotTable r={r} />
+      </Card>
+
+      <div className="os-grid2">
+        <RankCard side={r.mine} title={`${r.mine.name}: strengths and weaknesses`} />
+        <RankCard side={r.theirs} title={`${r.theirs.name}: strengths and weaknesses`} />
+      </div>
+
+      <Card title="Free agents worth adding" sub="On nobody's roster in your league, and projected above your weakest starter at that position. Waivers take 1 day.">
+        {r.adds.length ? (
+          <table className="os-table os-table--wide">
+            <thead>
+              <tr>
+                <th>Position</th>
+                <th>Add</th>
+                <th>Instead of</th>
+                <th className="os-num">Gain</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.adds.flatMap((a) =>
+                a.options.map((o, i) => (
+                  <tr key={o.playerId}>
+                    <td>{i === 0 ? POS_LABEL[a.position] || a.position : ""}</td>
+                    <td>
+                      <Who p={o} /> <span className="os-small os-muted">{pts(o.points)}{o.ownershipPct !== null ? ` · ${Math.round(o.ownershipPct)}% rostered on ESPN` : ""}</span>
+                    </td>
+                    <td>{a.replace ? <Who p={a.replace} /> : <span className="os-muted">Empty slot</span>}</td>
+                    <td className="os-num">+{o.gain.toFixed(1)}</td>
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+        ) : (
+          <p className="os-small os-muted">No free agent projects above your starters this week. Add every team's roster so the list only shows who's really free.</p>
+        )}
+      </Card>
+
+      <Card
+        title="Trade ideas"
+        sub={r.tradeDeadline ? (r.deadlinePassed ? "The trade deadline has passed." : `Trade deadline: ${new Date(r.tradeDeadline).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Trades take a 1-day review.`) : undefined}
+      >
+        {r.deadlinePassed || r.phase !== "regular" ? (
+          <p className="os-small os-muted">No trades now. Win with your lineup and the waiver wire.</p>
+        ) : r.trades.length ? (
+          <ul className="os-list">
+            {r.trades.map((t) => (
+              <li key={`${t.teamId}:${t.get.playerId}`} className="os-fl-trade">
+                <div>
+                  <strong>{t.team}</strong> has <Who p={t.get} /> on their bench ({pts(t.get.points)}), +{t.gain.toFixed(1)} over {t.replaces ? t.replaces.name : "your starter"}.
+                </div>
+                <div className="os-small os-muted">{t.give ? `They're thin at ${POS_LABEL[t.give.position] || t.give.position}: offer ${t.give.name} (${pts(t.give.points)}) from your bench.` : "Nothing on your bench fills a need of theirs; build the offer around what they're thin at."}</div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="os-small os-muted">No clear trade: no team has a bench player who'd start for you at your weak spots.</p>
+        )}
+      </Card>
+
+      <div className="os-grid2">
+        <BenchCard side={r.mine} />
+        <BenchCard side={r.theirs} />
+      </div>
+
+      <Card title="The league this week" sub="Each team's best lineup, projected.">
+        <table className="os-table os-table--wide">
+          <tbody>
+            {r.league.map((t, i) => (
+              <tr key={t.teamId}>
+                <td>
+                  {i + 1}. {t.mine ? <strong>{t.name}</strong> : t.name} {t.teamId === r.theirs.teamId && <span className="os-tag">Opponent</span>}
+                  {!t.players && <span className="os-small os-muted"> (no roster yet)</span>}
+                </td>
+                <td className="os-num">{pts(t.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </>
+  );
+}
+
+function SlotTable({ r }: { r: Report }) {
+  return (
+    <table className="os-table os-table--wide os-fl-slots">
+      <thead>
+        <tr>
+          <th>Slot</th>
+          <th>{r.mine.name}</th>
+          <th className="os-num">Pts</th>
+          <th className="os-num">Pts</th>
+          <th>{r.theirs.name}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {r.edges.map((e, i) => (
+          <tr key={`${e.slot}${i}`} className={`edge-${e.edge}`}>
+            <td>{e.slot === "DST" ? "D/ST" : e.slot}</td>
+            <td><Who p={e.mine} /></td>
+            <td className="os-num">{pts(e.mine?.points)}</td>
+            <td className="os-num">{pts(e.theirs?.points)}</td>
+            <td><Who p={e.theirs} /></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function RankCard({ side, title }: { side: Side; title: string }) {
+  return (
+    <Card title={title} sub="League rank at each position (1 is best), by this week's projected starters.">
+      <div className="os-row" style={{ marginBottom: 8 }}>
+        {side.strong.map((s) => (
+          <span key={s.position} className="os-tag os-tag--ok">{POS_LABEL[s.position] || s.position} {ord(s.rank)}</span>
+        ))}
+        {side.weak.map((s) => (
+          <span key={s.position} className="os-tag os-tag--warn">{POS_LABEL[s.position] || s.position} {ord(s.rank)}</span>
+        ))}
+      </div>
+      <table className="os-table os-table--wide">
+        <tbody>
+          {POSITIONS.map((p) => {
+            const x = side.ranks[p];
+            return x ? (
+              <tr key={p}>
+                <td>{POS_LABEL[p] || p}</td>
+                <td>{ord(x.rank)} of {x.of}</td>
+                <td className="os-num">{pts(x.points)} <span className="os-muted os-small">(avg {pts(x.avg)})</span></td>
+              </tr>
+            ) : null;
+          })}
+        </tbody>
+      </table>
+      {side.flags.length > 0 && (
+        <ul className="os-fl-flags">
+          {side.flags.map((f) => (
+            <li key={f.text}>{f.text}</li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function BenchCard({ side }: { side: Side }) {
+  return (
+    <Card title={`${side.name}: bench`}>
+      <ul className="os-fl-bench">
+        {side.bench.map((p) => (
+          <li key={p.playerId}>
+            <Who p={p} /> <span className="os-num os-small">{pts(p.points)}</span>
+          </li>
+        ))}
+        {side.ir.map((p) => (
+          <li key={p.playerId}>
+            <span className="os-tag">IR</span> <Who p={p} />
+          </li>
+        ))}
+        {!side.bench.length && !side.ir.length && <li className="os-muted">Nobody on the bench.</li>}
+      </ul>
+    </Card>
+  );
+}
+
+// ── Rosters ────────────────────────────────────────────────────────────────
+
+const slotsFor = (position: string): Slot[] => [...(STARTING.includes(position as Slot) ? [position as Slot] : []), ...(FLEX_OK.includes(position) ? (["FLEX"] as Slot[]) : []), "BE", "IR"];
+
+function RostersTab({ v, reload }: { v: LeagueView; reload: () => void }) {
+  const teams = v.league.teams;
+  const [teamId, setTeamId] = useState((teams.find((t) => t.mine) || teams[0])?._id || "");
+  const team = teams.find((t) => t._id === teamId) || teams[0];
+  const [error, setError] = useState("");
+  if (!team) return <Card title="No teams yet" />;
+  const save = async (body: Partial<Team>) => {
+    setError("");
+    try {
+      await os.patch(`/fantasy-leagues/${v.league._id}/teams/${team._id}`, body);
+      reload();
+    } catch (err) {
+      setError(errorText(err, "Couldn't save the roster."));
+    }
+  };
+  const setPlayers = (players: RosterPlayer[]) => save({ players });
+  const order = (p: RosterPlayer) => SLOTS.indexOf(p.slot);
+  const roster = [...team.players].sort((a, b) => order(a) - order(b));
+  const size = Object.entries(v.league.slots).reduce((a, [, n]) => a + (n || 0), 0);
+  const problems = v.problems[team._id] || [];
+  return (
+    <div className="os-fl-grid">
+      <div className="os-seg os-fl-teams">
+        {teams.map((t) => (
+          <button key={t._id} className={t._id === team._id ? "on" : ""} onClick={() => setTeamId(t._id)}>
+            {t.mine ? "★ " : ""}
+            {t.name} <small>({t.players.length})</small>
+          </button>
+        ))}
+      </div>
+      <div className="os-grid2 os-grid2--top">
+        <Card
+          title={
+            <input className="os-input os-fl-name" defaultValue={team.name} key={team._id} onBlur={(e) => e.target.value.trim() && e.target.value !== team.name && save({ name: e.target.value.trim() })} />
+          }
+          sub={`${team.players.length} of ${size} players (including IR)`}
+          right={
+            team.mine ? <span className="os-tag os-tag--ok">Your team</span> : <button className="os-btn os-btn--small" onClick={() => save({ mine: true })}>This is my team</button>
+          }
+        >
+          {error && <ErrorNote text={error} />}
+          {problems.map((p) => (
+            <p key={p} className="os-small" style={{ color: "#b45309", margin: "2px 0" }}>{p}</p>
+          ))}
+          {roster.length ? (
+            <table className="os-table os-table--wide">
+              <tbody>
+                {roster.map((p) => (
+                  <tr key={p.playerId}>
+                    <td>
+                      <select className="os-input os-fl-slot" value={p.slot} onChange={(e) => setPlayers(team.players.map((x) => (x.playerId === p.playerId ? { ...x, slot: e.target.value as Slot } : x)))}>
+                        {slotsFor(p.position).map((s) => (
+                          <option key={s} value={s}>{s === "BE" ? "Bench" : s === "DST" ? "D/ST" : s}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <strong>{p.name}</strong> <span className="os-muted os-small">{POS_LABEL[p.position] || p.position}{p.proTeam ? ` · ${p.proTeam}` : ""}</span>
+                    </td>
+                    <td className="os-num">
+                      <button className="os-btn os-btn--ghost os-btn--small" onClick={() => setPlayers(team.players.filter((x) => x.playerId !== p.playerId))} aria-label={`Remove ${p.name}`}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="os-small os-muted">No players yet. Find them on the right and add each one; set his slot here (starters, bench or IR).</p>
+          )}
+        </Card>
+        <PlayerSearch key={team._id} v={v} team={team} onAdd={(p) => setPlayers([...team.players, p])} />
+      </div>
+    </div>
+  );
+}
+
+function PlayerSearch({ v, team, onAdd }: { v: LeagueView; team: Team; onAdd: (p: RosterPlayer) => void }) {
+  const [q, setQ] = useState("");
+  const [position, setPosition] = useState("");
+  const [available, setAvailable] = useState(false);
+  const [found, setFound] = useState<FoundPlayer[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const search = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await os.get(`/fantasy-leagues/${v.league._id}/players`, { params: { q, position, available: available ? 1 : 0, week: v.currentWeek || undefined } });
+      setFound(r.data.players);
+    } catch (err) {
+      setError(errorText(err, "Couldn't search players."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const have = new Set(team.players.map((p) => p.playerId));
+  // A new player starts on the bench, or in an open starting slot for his position.
+  const openSlot = (pos: string): Slot => {
+    const n = (s: Slot) => team.players.filter((p) => p.slot === s).length;
+    if (STARTING.includes(pos as Slot) && n(pos as Slot) < (v.league.slots[pos as Slot] || 0)) return pos as Slot;
+    if (FLEX_OK.includes(pos) && n("FLEX") < (v.league.slots.FLEX || 0)) return "FLEX";
+    return "BE";
+  };
+  return (
+    <Card title={`Add players to ${team.name}`} sub="Search ESPN's players by name or NFL team (e.g. DET), or browse a position.">
+      <form
+        className="os-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          search();
+        }}
+      >
+        <input className="os-input" placeholder="Name or team" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: "1 1 160px" }} />
+        <select className="os-input" value={position} onChange={(e) => setPosition(e.target.value)}>
+          <option value="">All positions</option>
+          {POSITIONS.map((p) => (
+            <option key={p} value={p}>{POS_LABEL[p] || p}</option>
+          ))}
+        </select>
+        <label className="os-small">
+          <input type="checkbox" checked={available} onChange={(e) => setAvailable(e.target.checked)} /> Free agents only
+        </label>
+        <button className="os-btn os-btn--primary" disabled={busy}>
+          {busy ? "Searching…" : "Search"}
+        </button>
+      </form>
+      {error && <ErrorNote text={error} />}
+      {found && (
+        <ul className="os-fl-found">
+          {found.map((p) => (
+            <li key={p.playerId}>
+              <div>
+                <strong>{p.name}</strong> <span className="os-muted os-small">{POS_LABEL[p.position] || p.position}{p.proTeam ? ` · ${p.proTeam}` : ""}</span>
+                <div className="os-small os-muted">
+                  {p.week.source === "no_game" ? "No game this week" : p.week.source === "out" ? p.week.injuryLabel || "Out" : `${pts(p.week.points)} this week`}
+                  {p.week.injuryLabel && p.week.source !== "out" ? ` · ${p.week.injuryLabel}` : ""}
+                  {p.onTeam ? ` · on ${p.onTeam}` : " · free agent"}
+                </div>
+              </div>
+              {have.has(p.playerId) ? (
+                <span className="os-tag os-tag--ok">On this team</span>
+              ) : (
+                <button className="os-btn os-btn--small" onClick={() => onAdd({ playerId: p.playerId, name: p.name, position: p.position, proTeam: p.proTeam, slot: openSlot(p.position) })} title={p.onTeam ? `Moves him from ${p.onTeam}` : undefined}>
+                  {p.onTeam ? "Move here" : "Add"}
+                </button>
+              )}
+            </li>
+          ))}
+          {!found.length && <li className="os-muted">No players found.</li>}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────
+
+function SettingsTab({ v, reload }: { v: LeagueView; reload: () => void }) {
+  const l = v.league;
+  const [f, setF] = useState<League>(l);
+  const [msg, setMsg] = useState("");
+  const save = async () => {
+    setMsg("");
+    try {
+      await os.patch(`/fantasy-leagues/${l._id}`, { name: f.name, platform: f.platform, teamCount: f.teamCount, scoringId: f.scoringId, scoringType: f.scoringType, slots: f.slots, maxes: f.maxes, regularSeasonWeeks: f.regularSeasonWeeks, playoffTeams: f.playoffTeams, playoffRounds: f.playoffRounds, tradeDeadline: f.tradeDeadline });
+      setMsg("Saved.");
+      reload();
+    } catch (err) {
+      setMsg(errorText(err, "Couldn't save."));
+    }
+  };
+  const addTeam = async () => {
+    await os.post(`/fantasy-leagues/${l._id}/teams`, { name: `Team ${l.teams.length + 1}` });
+    reload();
+  };
+  const n = (v: string) => Math.max(0, Number(v) || 0);
+  const deadline = f.tradeDeadline ? new Date(f.tradeDeadline) : null;
+  const local = deadline ? new Date(deadline.getTime() - deadline.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+  return (
+    <div className="os-grid2 os-grid2--top">
+      <Card title="Basics">
+        <div className="os-fl-form">
+          <label>League name<input className="os-input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <label>Teams<input className="os-input" type="number" value={f.teamCount} onChange={(e) => setF({ ...f, teamCount: n(e.target.value) })} /></label>
+          <label>
+            Scoring (for projections)
+            <select className="os-input" value={f.scoringId} onChange={(e) => setF({ ...f, scoringId: Number(e.target.value) as 1 | 3 | 4 })}>
+              {Object.entries(v.scoring).map(([id, label]) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label>Scoring type<input className="os-input" value={f.scoringType} onChange={(e) => setF({ ...f, scoringType: e.target.value })} /></label>
+          <label>Regular season weeks<input className="os-input" type="number" value={f.regularSeasonWeeks} onChange={(e) => setF({ ...f, regularSeasonWeeks: n(e.target.value) })} /></label>
+          <label>Playoff teams<input className="os-input" type="number" value={f.playoffTeams} onChange={(e) => setF({ ...f, playoffTeams: n(e.target.value) })} /></label>
+          <label>
+            Weeks per playoff round
+            <input className="os-input" value={f.playoffRounds.join(", ")} onChange={(e) => setF({ ...f, playoffRounds: e.target.value.split(",").map((x) => n(x)).filter(Boolean) })} />
+          </label>
+          <label>Trade deadline<input className="os-input" type="datetime-local" value={local} onChange={(e) => setF({ ...f, tradeDeadline: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>
+        </div>
+      </Card>
+      <Card title="Roster slots" sub="Starters, bench and IR, and the most of each position one team can have.">
+        <table className="os-table os-table--wide">
+          <thead>
+            <tr>
+              <th>Slot</th>
+              <th>Count</th>
+              <th>Max on a roster</th>
+            </tr>
+          </thead>
+          <tbody>
+            {SLOTS.map((s) => (
+              <tr key={s}>
+                <td>{v.slotLabels[s]}</td>
+                <td><input className="os-input" type="number" min={0} max={10} value={f.slots[s] ?? 0} onChange={(e) => setF({ ...f, slots: { ...f.slots, [s]: n(e.target.value) } })} style={{ width: 64 }} /></td>
+                <td>{POSITIONS.includes(s as (typeof POSITIONS)[number]) ? <input className="os-input" type="number" min={0} max={10} value={f.maxes[s] ?? ""} onChange={(e) => setF({ ...f, maxes: { ...f.maxes, [s]: n(e.target.value) } })} style={{ width: 64 }} /> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="os-row" style={{ marginTop: 8 }}>
+          <button className="os-btn os-btn--primary" onClick={save}>Save settings</button>
+          <button className="os-btn" onClick={addTeam}>Add a team</button>
+          {msg && <span className="os-small">{msg}</span>}
+        </div>
+      </Card>
+      {l.rules.length > 0 && (
+        <Card title="League rules">
+          <ul className="os-fl-flags">
+            {l.rules.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+          <p className="os-small os-muted">Projections use ESPN's {v.scoring[String(l.scoringId)]} scoring, which matches yours apart from small kicker and D/ST differences.</p>
+        </Card>
+      )}
+    </div>
+  );
+}

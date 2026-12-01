@@ -746,3 +746,32 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-tr-budgettag { display: block; width: max-content; }
 .os-tr-findwrap table { min-width: 0; }
 .os-tr-findwrap td, .os-tr-findwrap th { padding: 6px 4px; }
+
+/* NFL fantasy league */
+.os-fl { display: grid; gap: 16px; }
+.os-fl-head { justify-content: space-between; align-items: flex-end; gap: 12px; }
+.os-fl-grid { display: grid; gap: 16px; }
+.os-fl-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.os-fl-score > div { display: grid; gap: 2px; }
+.os-fl-score strong { font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+.os-fl-score__mid { justify-items: center; text-align: center; }
+.os-fl-ideas { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 0.92rem; }
+.os-fl-move { padding: 6px 0; border-top: 1px solid var(--line); }
+.os-fl-move:first-of-type { border-top: 0; }
+.os-fl-slots tr.edge-mine td:nth-child(3) { color: #15803d; font-weight: 700; }
+.os-fl-slots tr.edge-theirs td:nth-child(4) { color: #b91c1c; font-weight: 700; }
+.os-fl-flags { margin: 8px 0 0; padding-left: 18px; font-size: 0.85rem; display: grid; gap: 4px; }
+.os-fl-bench { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 0.9rem; }
+.os-fl-bench li { display: flex; justify-content: space-between; gap: 8px; }
+.os-fl-trade { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); }
+.os-fl-teams button small { opacity: 0.7; }
+.os-fl-name { font-weight: 700; font-size: 1rem; width: 100%; }
+.os-fl-slot { padding: 4px 6px; }
+.os-fl-found { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 4px; max-height: 520px; overflow: auto; }
+.os-fl-found li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.os-fl-form { display: grid; gap: 10px; }
+.os-fl-form label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+@media (max-width: 720px) {
+  .os-fl-score strong { font-size: 1.4rem; }
+  .os-fl-slots td, .os-fl-slots th { padding: 4px; font-size: 0.8rem; }
+}
