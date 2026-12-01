@@ -181,21 +181,24 @@ function ReportView({ r }: { r: Report }) {
         </ol>
       </Card>
 
-      <Card title="Your lineup" sub={r.moves.moves.length ? `Best lineup projects +${r.moves.gain.toFixed(1)} over the one you set.` : r.moves.note || "The lineup you set is your best one."}>
+      <Card title="Your lineup" sub={r.moves.moves.length ? `The best lineup projects +${r.moves.gain.toFixed(1)} over the one you set.` : r.moves.note || "The lineup you set is your best one."}>
         {r.moves.moves.map((m) => (
+          // Each player with his own projection, so the swap reads right: Jeanty (Bye) 0.0 out, Higgins 13.8 in.
           <div key={m.start.playerId} className="os-fl-move">
-            <span className="os-tag os-tag--ok">Start</span> <Who p={m.start} />
+            <span className="os-tag os-tag--ok">Start</span> <Who p={m.start} /> <span className="os-small os-num">{pts(m.start.points)}</span>
             {m.sit && (
               <>
                 {" "}
-                <span className="os-tag os-tag--warn">Sit</span> <Who p={m.sit} />
+                <span className="os-muted os-small">instead of</span> <Who p={m.sit} /> <span className="os-small os-num">{pts(m.sit.points)}</span>
               </>
             )}
-            <span className="os-small"> +{m.gain.toFixed(1)}{m.why ? ` · ${m.why}` : ""}</span>
+            <span className="os-small"> · +{m.gain.toFixed(1)} to your lineup</span>
           </div>
         ))}
         <SlotTable r={r} />
       </Card>
+
+      <Improve r={r} />
 
       <div className="os-grid2">
         <RankCard side={r.mine} title={`${r.mine.name}: strengths and weaknesses`} />
@@ -276,6 +279,60 @@ function ReportView({ r }: { r: Report }) {
         </table>
       </Card>
     </>
+  );
+}
+
+/** Where to improve: this game (lineup, then pickups), then the rest of the season (weak positions and how to fix each). */
+function Improve({ r }: { r: Report }) {
+  const im = r.improve;
+  if (!im) return null;
+  return (
+    <Card title="Where to improve" accent="#15803d">
+      <h4 className="os-fl-h">For this game</h4>
+      {im.game.length ? (
+        <ul className="os-fl-imp">
+          {im.game.map((g) => (
+            <li key={g.text}>
+              {g.text}
+              {g.options.length > 1 && (
+                <div className="os-small os-muted">
+                  Other options: {g.options.slice(1).map((o) => `${o.name} (${pts(o.points)}${o.ownershipPct !== null ? `, ${Math.round(o.ownershipPct)}% rostered` : ""})`).join(", ")}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="os-small os-muted">Your lineup is set and no free agent beats a starter this week.</p>
+      )}
+      <h4 className="os-fl-h">For the rest of the season</h4>
+      {im.league.length ? (
+        <ul className="os-fl-imp">
+          {im.league.map((x) => (
+            <li key={x.position}>
+              {x.text}
+              {(x.freeAgents.length > 0 || x.trades.length > 0) && (
+                <div className="os-fl-opts">
+                  {x.freeAgents.map((o) => (
+                    <span key={o.playerId} className="os-fl-opt">
+                      <span className="os-tag os-tag--ok">Add</span> {o.name} <span className="os-muted">{o.team} · {pts(o.perGame)}/game · +{o.gain.toFixed(1)}</span>
+                    </span>
+                  ))}
+                  {x.trades.map((t) => (
+                    <span key={t.player.playerId} className="os-fl-opt">
+                      <span className="os-tag">Trade</span> {t.player.name} <span className="os-muted">{t.team} · {pts(t.player.perGame)}/game · +{t.gain.toFixed(1)}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="os-small os-muted">You're in the top half of the league at every position, by per-game value.</p>
+      )}
+      {im.tradeNote && <p className="os-small os-muted">{im.tradeNote}</p>}
+    </Card>
   );
 }
 

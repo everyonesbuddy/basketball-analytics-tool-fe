@@ -776,3 +776,7 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
   .os-fl-slots td, .os-fl-slots th { padding: 4px; font-size: 0.8rem; }
 }
 .os-fl-bye { background: #ede9fe; color: #5b21b6; }
+.os-fl-h { margin: 10px 0 6px; font-size: 0.9rem; font-weight: 700; }
+.os-fl-imp { margin: 0; padding-left: 18px; display: grid; gap: 10px; font-size: 0.92rem; }
+.os-fl-opts { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; font-size: 0.85rem; }
+.os-fl-opt { display: inline-flex; gap: 6px; align-items: center; }
