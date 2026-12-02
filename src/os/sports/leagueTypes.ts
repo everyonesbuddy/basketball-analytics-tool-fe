@@ -100,7 +100,10 @@ export type Report = {
 // Who to drop for a pickup: an open roster spot, or a player from the cut list.
 export type Drop = (Partial<PlanPlayer> & { none?: boolean; text: string }) | null;
 
-export type PlanPlayer = Brief & { perGame: number; value: number; why: string; waiver: { name: string; perGame: number }; teams?: string[] };
+export type PlanPlayer = Brief & { perGame: number; why: string; teams?: string[]; depth?: boolean };
 
-// Every player on your roster: keep (starters, depth, IR), trade chips (others would start him), cut (lowest value first).
-export type RosterPlan = { keep: PlanPlayer[]; chips: PlanPlayer[]; cut: PlanPlayer[]; openSpots: number };
+// A clear upgrade on waivers: one free agent for one of your players.
+export type Swap = { drop: Brief & { perGame: number }; add: Brief & { perGame: number }; gain: number; text: string };
+
+// Your roster for the rest of the season: keep, trade chips, upgrade swaps, and who goes first if you need a spot.
+export type RosterPlan = { keep: PlanPlayer[]; chips: PlanPlayer[]; swaps: Swap[]; dropOrder: PlanPlayer[]; openSpots: number };

@@ -286,7 +286,7 @@ function ReportView({ r }: { r: Report }) {
   );
 }
 
-function PlanColumn({ title, tone, rows, empty }: { title: string; tone: "ok" | "chip" | "fix"; rows: PlanPlayer[]; empty: string }) {
+function PlanColumn({ title, tone, rows, empty, numbered }: { title: string; tone: "ok" | "chip" | "fix"; rows: PlanPlayer[]; empty: string; numbered?: boolean }) {
   return (
     <div className="os-fl-ktc__col">
       <p className={`os-fl-sub os-fl-sub--${tone}`}>
@@ -297,7 +297,7 @@ function PlanColumn({ title, tone, rows, empty }: { title: string; tone: "ok" | 
           {rows.map((p, i) => (
             <li key={p.playerId}>
               <div>
-                {tone === "fix" && i === 0 ? <span className="os-tag os-tag--warn">First to drop</span> : null} <strong>{p.name}</strong>{" "}
+                {numbered ? <span className="os-fl-n">{i + 1}</span> : null} <strong>{p.name}</strong>{" "}
                 <span className="os-muted os-small">
                   {POS_LABEL[p.position] || p.position}
                   {p.team ? ` · ${p.team}` : ""} · {p.perGame}/game
@@ -314,18 +314,37 @@ function PlanColumn({ title, tone, rows, empty }: { title: string; tone: "ok" | 
   );
 }
 
-/** Every player on your roster: keep, trade chip, or cut (lowest value first, so the first cut is who to drop). */
+/**
+ * Your roster for the rest of the season: clear upgrades on waivers (one for
+ * one), who goes first if you need a roster spot, trade chips, and who to keep.
+ */
 function KeepTradeCut({ plan, deadlinePassed }: { plan: RosterPlan; deadlinePassed: boolean }) {
+  const swaps = plan.swaps || [];
+  const keep = plan.keep.filter((k) => !k.depth);
+  const depth = plan.keep.filter((k) => k.depth);
   return (
     <Card
-      title="Keep, trade or cut"
-      sub={`Every player on your roster, by what he's worth a game for the rest of the season against the best free agent at his position.${plan.openSpots ? ` You have ${plan.openSpots} open roster spot${plan.openSpots === 1 ? "" : "s"}: add before you drop.` : " Your roster is full: every pickup needs a drop, and the first cut is who goes."}`}
+      title="Your roster: upgrades, keepers, drop order"
+      sub={`By what each player is worth a game for the rest of the season: how he's scored this season and in his last four games, plus a little of ESPN's projection.${plan.openSpots ? ` You have ${plan.openSpots} open roster spot${plan.openSpots === 1 ? "" : "s"}, so the first pickup needs no drop.` : " Your roster is full: every pickup needs a drop."}`}
       accent="#7c3aed"
     >
-      <div className="os-fl-ktc__grid">
-        <PlanColumn title="Cut" tone="fix" rows={plan.cut} empty="Nobody: every player is worth his spot." />
-        <PlanColumn title={deadlinePassed ? "Trade chips (trades are closed)" : "Trade chips: don't cut"} tone="chip" rows={plan.chips} empty={deadlinePassed ? "Trades are closed." : "No bench player that two other teams would start."} />
-        <PlanColumn title="Keep" tone="ok" rows={plan.keep} empty="" />
+      <p className="os-fl-sub os-fl-sub--fix">Upgrades on waivers</p>
+      {swaps.length ? (
+        <ul className="os-fl-imp">
+          {swaps.map((x) => (
+            <li key={x.add.playerId}>{x.text}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="os-small os-muted">No free agent is clearly better (1.5+ a game) than anyone on your roster. Hold.</p>
+      )}
+      <div className="os-fl-ktc__grid" style={{ marginTop: 12 }}>
+        <PlanColumn title="Keep: starters" tone="ok" rows={keep} empty="" />
+        <PlanColumn title="Keep: depth" tone="ok" rows={depth} empty="No bench depth." />
+        <div>
+          <PlanColumn title="If you need a roster spot, drop in this order" tone="fix" rows={plan.dropOrder.slice(0, 5)} empty="Nobody to drop." numbered />
+          {plan.chips.length > 0 && <PlanColumn title={deadlinePassed ? "Trade chips (trades are closed)" : "Trade chips: don't drop"} tone="chip" rows={plan.chips} empty="" />}
+        </div>
       </div>
     </Card>
   );
