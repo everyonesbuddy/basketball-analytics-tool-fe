@@ -783,3 +783,8 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-fl-sub { margin: 8px 0 4px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .os-fl-sub--ok { color: #15803d; }
 .os-fl-sub--fix { color: #b45309; }
+.os-fl-sub--chip { color: #1d5fd4; }
+.os-fl-ktc__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.os-fl-ktc { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 0.88rem; }
+.os-fl-ktc li { padding-top: 6px; border-top: 1px solid var(--line); }
+@media (max-width: 900px) { .os-fl-ktc__grid { grid-template-columns: 1fr; } }

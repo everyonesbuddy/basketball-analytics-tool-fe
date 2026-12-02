@@ -3,7 +3,7 @@ import os, { errorText } from "../api";
 import { Card, ErrorNote, Loading } from "../Bits";
 import { useLoad } from "../useLoad";
 import { FLEX_OK, POSITIONS, SLOTS, STARTING } from "./leagueTypes";
-import type { Brief, FoundPlayer, League, LeagueView, Projection, Report, RosterPlayer, Side, Slot, Team } from "./leagueTypes";
+import type { Brief, FoundPlayer, League, LeagueView, PlanPlayer, Projection, Report, RosterPlan, RosterPlayer, Side, Slot, Team } from "./leagueTypes";
 
 /**
  * NFL fantasy: your league with every team's full roster (starters, bench,
@@ -200,12 +200,14 @@ function ReportView({ r }: { r: Report }) {
 
       <Improve r={r} />
 
+      {r.improve?.plan && <KeepTradeCut plan={r.improve.plan} deadlinePassed={r.deadlinePassed || r.phase !== "regular"} />}
+
       <div className="os-grid2">
         <RankCard side={r.mine} title={`${r.mine.name}: strengths and weaknesses`} />
         <RankCard side={r.theirs} title={`${r.theirs.name}: strengths and weaknesses`} />
       </div>
 
-      <Card title="Free agents worth adding" sub="On nobody's roster in your league, and projected above your weakest starter at that position. Waivers take 1 day.">
+      <Card title="Free agents worth adding" sub="On nobody's roster in your league, projected above your starter, and worth a roster spot: each comes with who to drop. Waivers take 1 day.">
         {r.adds.length ? (
           <table className="os-table os-table--wide">
             <thead>
@@ -213,6 +215,7 @@ function ReportView({ r }: { r: Report }) {
                 <th>Position</th>
                 <th>Add</th>
                 <th>Instead of</th>
+                <th>Drop</th>
                 <th className="os-num">Gain</th>
               </tr>
             </thead>
@@ -225,6 +228,7 @@ function ReportView({ r }: { r: Report }) {
                       <Who p={o} /> <span className="os-small os-muted">{pts(o.points)}{o.ownershipPct !== null ? ` · ${Math.round(o.ownershipPct)}% rostered on ESPN` : ""}</span>
                     </td>
                     <td>{a.replace ? <Who p={a.replace} /> : <span className="os-muted">Empty slot</span>}</td>
+                    <td>{i === 0 ? a.drop?.none ? <span className="os-muted os-small">Open spot</span> : a.drop?.name ? <span>{a.drop.name} <span className="os-muted os-small">{a.drop.perGame}/game</span></span> : null : null}</td>
                     <td className="os-num">+{o.gain.toFixed(1)}</td>
                   </tr>
                 )),
@@ -279,6 +283,51 @@ function ReportView({ r }: { r: Report }) {
         </table>
       </Card>
     </>
+  );
+}
+
+function PlanColumn({ title, tone, rows, empty }: { title: string; tone: "ok" | "chip" | "fix"; rows: PlanPlayer[]; empty: string }) {
+  return (
+    <div className="os-fl-ktc__col">
+      <p className={`os-fl-sub os-fl-sub--${tone}`}>
+        {title} <span className="os-muted">({rows.length})</span>
+      </p>
+      {rows.length ? (
+        <ul className="os-fl-ktc">
+          {rows.map((p, i) => (
+            <li key={p.playerId}>
+              <div>
+                {tone === "fix" && i === 0 ? <span className="os-tag os-tag--warn">First to drop</span> : null} <strong>{p.name}</strong>{" "}
+                <span className="os-muted os-small">
+                  {POS_LABEL[p.position] || p.position}
+                  {p.team ? ` · ${p.team}` : ""} · {p.perGame}/game
+                </span>
+              </div>
+              <div className="os-small os-muted">{p.why}</div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="os-small os-muted">{empty}</p>
+      )}
+    </div>
+  );
+}
+
+/** Every player on your roster: keep, trade chip, or cut (lowest value first, so the first cut is who to drop). */
+function KeepTradeCut({ plan, deadlinePassed }: { plan: RosterPlan; deadlinePassed: boolean }) {
+  return (
+    <Card
+      title="Keep, trade or cut"
+      sub={`Every player on your roster, by what he's worth a game for the rest of the season against the best free agent at his position.${plan.openSpots ? ` You have ${plan.openSpots} open roster spot${plan.openSpots === 1 ? "" : "s"}: add before you drop.` : " Your roster is full: every pickup needs a drop, and the first cut is who goes."}`}
+      accent="#7c3aed"
+    >
+      <div className="os-fl-ktc__grid">
+        <PlanColumn title="Cut" tone="fix" rows={plan.cut} empty="Nobody: every player is worth his spot." />
+        <PlanColumn title={deadlinePassed ? "Trade chips (trades are closed)" : "Trade chips: don't cut"} tone="chip" rows={plan.chips} empty={deadlinePassed ? "Trades are closed." : "No bench player that two other teams would start."} />
+        <PlanColumn title="Keep" tone="ok" rows={plan.keep} empty="" />
+      </div>
+    </Card>
   );
 }
 

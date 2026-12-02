@@ -69,7 +69,7 @@ export type Report = {
   margin: number;
   edges: { slot: Slot; mine: Brief | null; theirs: Brief | null; diff: number; edge: "mine" | "theirs" | "even" }[];
   moves: { moves: { start: Brief; sit: Brief | null; gain: number; why: string | null }[]; gain: number; best?: number; current?: number; note?: string };
-  adds: { position: string; replace: Brief | null; options: (Brief & { gain: number; ownershipPct: number | null })[] }[];
+  adds: { position: string; replace: Brief | null; options: (Brief & { gain: number; ownershipPct: number | null })[]; drop?: Drop | null }[];
   trades: { position: string; team: string; teamId: string; get: Brief; give: Brief | null; replaces: Brief | null; gain: number }[];
   tradeDeadline: string | null;
   deadlinePassed: boolean;
@@ -92,6 +92,15 @@ export type Report = {
       trades: { team: string; teamId: string; player: Brief & { perGame: number }; gain: number }[];
     }[];
     tradeNote: string;
+    plan?: RosterPlan;
   };
   league: { teamId: string; name: string; mine: boolean; total: number; players: number }[];
 };
+
+// Who to drop for a pickup: an open roster spot, or a player from the cut list.
+export type Drop = (Partial<PlanPlayer> & { none?: boolean; text: string }) | null;
+
+export type PlanPlayer = Brief & { perGame: number; value: number; why: string; waiver: { name: string; perGame: number }; teams?: string[] };
+
+// Every player on your roster: keep (starters, depth, IR), trade chips (others would start him), cut (lowest value first).
+export type RosterPlan = { keep: PlanPlayer[]; chips: PlanPlayer[]; cut: PlanPlayer[]; openSpots: number };
