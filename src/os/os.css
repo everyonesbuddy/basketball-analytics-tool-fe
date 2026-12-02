@@ -789,3 +789,5 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-fl-ktc li { padding-top: 6px; border-top: 1px solid var(--line); }
 @media (max-width: 900px) { .os-fl-ktc__grid { grid-template-columns: 1fr; } }
 .os-fl-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fde68a; color: #92400e; font-size: 0.7rem; font-weight: 800; }
+.os-fl-tiers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin-top: 12px; }
+@media (max-width: 760px) { .os-fl-tiers { grid-template-columns: 1fr; } }
