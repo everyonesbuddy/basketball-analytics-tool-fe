@@ -304,6 +304,7 @@ function PlanColumn({ title, tone, rows, empty, numbered }: { title: string; ton
                 </span>
               </div>
               <div className="os-small os-muted">{p.why}</div>
+              {p.trade ? <div className="os-fl-stance">Trade: {p.trade}</div> : null}
             </li>
           ))}
         </ul>
@@ -340,9 +341,14 @@ function KeepTradeCut({ plan, deadlinePassed }: { plan: RosterPlan; deadlinePass
         <PlanColumn title="1 · Untouchables" tone="ok" rows={plan.untouchable || []} empty="" />
         <PlanColumn title="2 · Core starters" tone="ok" rows={plan.core || []} empty="" />
         <PlanColumn title="3 · Protected depth" tone="ok" rows={plan.depth || []} empty="No backups." />
-        <PlanColumn title={deadlinePassed ? "4 · Trade chips (trades closed)" : "4 · Trade chips"} tone="chip" rows={plan.chips || []} empty="No surplus: no extra depth at a position where you're strong." />
-        <PlanColumn title="5 · Cut line: likely first to go" tone="fix" rows={plan.droppable || []} empty="Nobody on the cut line. If you need a spot, the lowest trade chip is the likely one." numbered />
+        <PlanColumn title="4 · Tradeable depth" tone="chip" rows={plan.chips || []} empty="No bench value beyond your cover." />
+        <PlanColumn title="5 · Cut line: likely first to go" tone="fix" rows={plan.droppable || []} empty="Nobody on the cut line. If you need a spot, the lowest tradeable depth is the likely one." numbered />
       </div>
+      <p className="os-small os-muted" style={{ marginTop: 10 }}>
+        {deadlinePassed
+          ? "Trades are closed, so tiers 4 and 5 are depth and drops for now. When you need a roster spot, the cut line goes first, then the lowest tradeable depth; never tiers 1 to 3."
+          : "How they work together: offer the cut line in trades first (cut them if nothing comes), tradeable depth if something good comes up, protected depth only if its cover comes back, starters only for a clear upgrade."}
+      </p>
     </Card>
   );
 }
