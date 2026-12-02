@@ -106,4 +106,4 @@ export type PlanPlayer = Brief & { perGame: number; why: string; teams?: string[
 export type Swap = { drop: Brief & { perGame: number }; add: Brief & { perGame: number }; gain: number; text: string };
 
 // Your roster for the rest of the season: keep, trade chips, upgrade swaps, and who goes first if you need a spot.
-export type RosterPlan = { swaps: Swap[]; core: PlanPlayer[]; depth: PlanPlayer[]; chips: PlanPlayer[]; droppable: PlanPlayer[]; dropOrder: PlanPlayer[]; keep: PlanPlayer[]; openSpots: number };
+export type RosterPlan = { swaps: Swap[]; untouchable?: PlanPlayer[]; core: PlanPlayer[]; depth: PlanPlayer[]; chips: PlanPlayer[]; droppable: PlanPlayer[]; dropOrder: PlanPlayer[]; keep: PlanPlayer[]; openSpots: number };

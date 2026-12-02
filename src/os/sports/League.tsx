@@ -323,10 +323,10 @@ function KeepTradeCut({ plan, deadlinePassed }: { plan: RosterPlan; deadlinePass
   return (
     <Card
       title="Your roster, in tiers"
-      sub={`By what each player is worth a game for the rest of the season (this season's scoring, his last four games, a little of ESPN's projection). Players rostered in 90%+ of ESPN leagues don't move on a slump.${plan.openSpots ? ` You have ${plan.openSpots} open roster spot${plan.openSpots === 1 ? "" : "s"}.` : " Your roster is full: every pickup needs a drop."}`}
+      sub={`Most protected first, the way a GM sorts a roster. Value is per game for the rest of the season (this season's scoring, his last four games, a little of ESPN's projection); players on 90%+ of ESPN rosters don't move on a slump.${plan.openSpots ? ` You have ${plan.openSpots} open roster spot${plan.openSpots === 1 ? "" : "s"}.` : " Your roster is full: every pickup needs a drop."}`}
       accent="#7c3aed"
     >
-      <p className="os-fl-sub os-fl-sub--fix">1 · Upgrades on waivers</p>
+      <p className="os-fl-sub os-fl-sub--fix">Upgrades on waivers</p>
       {swaps.length ? (
         <ul className="os-fl-imp">
           {swaps.map((x) => (
@@ -337,10 +337,11 @@ function KeepTradeCut({ plan, deadlinePassed }: { plan: RosterPlan; deadlinePass
         <p className="os-small os-muted">No free agent is clearly better (1.5+ a game) than anyone on your roster. Hold.</p>
       )}
       <div className="os-fl-tiers">
-        <PlanColumn title="2 · Don't touch" tone="ok" rows={plan.core || []} empty="" />
-        <PlanColumn title="3 · Depth" tone="ok" rows={plan.depth || []} empty="No backups." />
-        <PlanColumn title={deadlinePassed ? "4 · Depth / trade chips (trades closed)" : "4 · Depth / trade chips"} tone="chip" rows={plan.chips || []} empty="No extra bench value." />
-        <PlanColumn title="5 · Drop for a free agent, in this order" tone="fix" rows={plan.droppable || []} empty="Nobody: every player is worth his spot. If you need one, the lowest trade chip goes." numbered />
+        <PlanColumn title="1 · Untouchables" tone="ok" rows={plan.untouchable || []} empty="" />
+        <PlanColumn title="2 · Core starters" tone="ok" rows={plan.core || []} empty="" />
+        <PlanColumn title="3 · Protected depth" tone="ok" rows={plan.depth || []} empty="No backups." />
+        <PlanColumn title={deadlinePassed ? "4 · Trade chips (trades closed)" : "4 · Trade chips"} tone="chip" rows={plan.chips || []} empty="No surplus: no extra depth at a position where you're strong." />
+        <PlanColumn title="5 · Cut line: first to go first" tone="fix" rows={plan.droppable || []} empty="Nobody on the cut line. If you need a spot, the lowest trade chip goes." numbered />
       </div>
     </Card>
   );
