@@ -788,3 +788,4 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-fl-ktc { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 0.88rem; }
 .os-fl-ktc li { padding-top: 6px; border-top: 1px solid var(--line); }
 @media (max-width: 900px) { .os-fl-ktc__grid { grid-template-columns: 1fr; } }
+.os-fl-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fde68a; color: #92400e; font-size: 0.7rem; font-weight: 800; }
