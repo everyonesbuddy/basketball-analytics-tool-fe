@@ -100,10 +100,23 @@ export type Report = {
 // Who to drop for a pickup: an open roster spot, or a player from the cut list.
 export type Drop = (Partial<PlanPlayer> & { none?: boolean; text: string }) | null;
 
-export type PlanPlayer = Brief & { perGame: number; why: string; teams?: string[]; ownershipPct?: number | null; trade?: string; best?: boolean };
+export type Stance = "untouchable" | "upgrade" | "cover" | "offers" | "package" | "swap" | "stream" | "ir" | "out";
+
+export type PlanPlayer = Brief & {
+  perGame: number;
+  why: string;
+  teams?: string[];
+  ownershipPct?: number | null;
+  trade?: string;
+  best?: boolean;
+  stance?: Stance;
+  stanceLabel?: string;
+  context?: string; // his position's standing in your league
+  lineupSlot?: Slot | null;
+};
 
 // A clear upgrade on waivers: one free agent for one of your players.
 export type Swap = { drop: Brief & { perGame: number }; add: Brief & { perGame: number }; gain: number; text: string };
 
 // Your roster for the rest of the season: keep, trade chips, upgrade swaps, and who goes first if you need a spot.
-export type RosterPlan = { swaps: Swap[]; untouchable?: PlanPlayer[]; core: PlanPlayer[]; depth: PlanPlayer[]; chips: PlanPlayer[]; droppable: PlanPlayer[]; dropOrder: PlanPlayer[]; keep: PlanPlayer[]; openSpots: number; tradesOpen?: boolean };
+export type RosterPlan = { swaps: Swap[]; untouchable?: PlanPlayer[]; core: PlanPlayer[]; depth: PlanPlayer[]; chips: PlanPlayer[]; droppable: PlanPlayer[]; dropOrder: PlanPlayer[]; keep: PlanPlayer[]; openSpots: number; tradesOpen?: boolean; groups?: { starters: PlanPlayer[]; bench: PlanPlayer[]; ir: PlanPlayer[] } };
