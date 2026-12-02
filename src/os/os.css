@@ -791,3 +791,14 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-fl-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fde68a; color: #92400e; font-size: 0.7rem; font-weight: 800; }
 .os-fl-tiers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin-top: 12px; }
 @media (max-width: 760px) { .os-fl-tiers { grid-template-columns: 1fr; } }
+.os-fl-stance { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 0.75rem; font-weight: 600; }
+.os-fl-roster { list-style: none; margin: 0; padding: 0; display: grid; }
+.os-fl-roster li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); }
+.os-fl-roster__slot { font-size: 0.75rem; font-weight: 800; color: var(--muted); padding-top: 2px; }
+.os-fl-stance2 { font-size: 0.75rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: #f1f5f9; color: #334155; }
+.os-fl-stance2--untouchable { background: #dcfce7; color: #166534; }
+.os-fl-stance2--upgrade, .os-fl-stance2--cover { background: #e0f2fe; color: #075985; }
+.os-fl-stance2--offers { background: #ede9fe; color: #5b21b6; }
+.os-fl-stance2--package, .os-fl-stance2--out { background: #fee2e2; color: #991b1b; }
+.os-fl-stance2--swap, .os-fl-stance2--stream { background: #fef3c7; color: #92400e; }
+@media (max-width: 640px) { .os-fl-roster li { grid-template-columns: 40px minmax(0, 1fr); } .os-fl-stance2 { grid-column: 2; justify-self: start; white-space: normal; } }

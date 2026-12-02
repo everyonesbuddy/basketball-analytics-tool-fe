@@ -286,34 +286,6 @@ function ReportView({ r }: { r: Report }) {
   );
 }
 
-function PlanColumn({ title, tone, rows, empty, numbered }: { title: string; tone: "ok" | "chip" | "fix"; rows: PlanPlayer[]; empty: string; numbered?: boolean }) {
-  return (
-    <div className="os-fl-ktc__col">
-      <p className={`os-fl-sub os-fl-sub--${tone}`}>
-        {title} <span className="os-muted">({rows.length})</span>
-      </p>
-      {rows.length ? (
-        <ul className="os-fl-ktc">
-          {rows.map((p, i) => (
-            <li key={p.playerId}>
-              <div>
-                {numbered ? <span className="os-fl-n">{i + 1}</span> : null} <strong>{p.name}</strong>{" "}
-                <span className="os-muted os-small">
-                  {POS_LABEL[p.position] || p.position}
-                  {p.team ? ` · ${p.team}` : ""} · {p.perGame}/game
-                </span>
-              </div>
-              <div className="os-small os-muted">{p.why}</div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="os-small os-muted">{empty}</p>
-      )}
-    </div>
-  );
-}
-
 /**
  * Your roster for the rest of the season, in tiers: upgrades on waivers,
  * don't touch, depth, depth / trade chips, and who to drop for a free agent.
@@ -322,8 +294,8 @@ function KeepTradeCut({ plan, deadlinePassed }: { plan: RosterPlan; deadlinePass
   const swaps = plan.swaps || [];
   return (
     <Card
-      title="Your roster, in tiers"
-      sub={`Most protected first, the way a GM sorts a roster. These are suggestions, not rules. Value is per game for the rest of the season (this season's scoring, his last four games, a little of ESPN's projection); players on 90%+ of ESPN rosters don't move on a slump.${plan.openSpots ? ` You have ${plan.openSpots} open roster spot${plan.openSpots === 1 ? "" : "s"}.` : " Your roster is full: any pickup needs a drop."}`}
+      title="Your roster"
+      sub={`Starters and bench, each with a trade stance for your team in this league. These are suggestions, not rules. Value is per game for the rest of the season (this season's scoring, his last four games, a little of ESPN's projection); players on 90%+ of ESPN rosters don't move on a slump.${plan.openSpots ? ` You have ${plan.openSpots} open roster spot${plan.openSpots === 1 ? "" : "s"}.` : " Your roster is full: any pickup needs a drop."}`}
       accent="#7c3aed"
     >
       <p className="os-fl-sub os-fl-sub--fix">Potential upgrades on waivers</p>
@@ -336,14 +308,49 @@ function KeepTradeCut({ plan, deadlinePassed }: { plan: RosterPlan; deadlinePass
       ) : (
         <p className="os-small os-muted">No free agent looks clearly better (1.5+ a game) than anyone on your roster. Holding seems right.</p>
       )}
-      <div className="os-fl-tiers">
-        <PlanColumn title="1 · Untouchables" tone="ok" rows={plan.untouchable || []} empty="" />
-        <PlanColumn title="2 · Core starters" tone="ok" rows={plan.core || []} empty="" />
-        <PlanColumn title="3 · Protected depth" tone="ok" rows={plan.depth || []} empty="No backups." />
-        <PlanColumn title={deadlinePassed ? "4 · Trade chips (trades closed)" : "4 · Trade chips"} tone="chip" rows={plan.chips || []} empty="No surplus: no extra depth at a position where you're strong." />
-        <PlanColumn title="5 · Cut line: likely first to go" tone="fix" rows={plan.droppable || []} empty="Nobody on the cut line. If you need a spot, the lowest trade chip is the likely one." numbered />
-      </div>
+      {plan.groups ? (
+        <>
+          <RosterGroup title="Starters" rows={plan.groups.starters} starters />
+          <RosterGroup title="Bench" rows={plan.groups.bench} />
+          {plan.groups.ir.length > 0 && <RosterGroup title="IR" rows={plan.groups.ir} />}
+        </>
+      ) : null}
+      <p className="os-small os-muted" style={{ marginTop: 10 }}>
+        {deadlinePassed
+          ? "Trades are closed. When you need a roster spot, swaps and streamers go first, then the players marked cut, then depth; never anyone marked Never cut or Untouchable."
+          : "Each stance is for your team in this league: who you'd never move, who you'd move only for a clear upgrade, who's open to offers, and who you'd try to package in a trade before cutting."}
+      </p>
     </Card>
+  );
+}
+
+/** One group of your roster (starters or bench): each player, his value, his trade stance, and why. */
+function RosterGroup({ title, rows, starters }: { title: string; rows: PlanPlayer[]; starters?: boolean }) {
+  return (
+    <div style={{ marginTop: 14 }}>
+      <p className="os-fl-sub">
+        {title} <span className="os-muted">({rows.length})</span>
+      </p>
+      <ul className="os-fl-roster">
+        {rows.map((p) => (
+          <li key={p.playerId}>
+            <span className="os-fl-roster__slot">{starters && p.lineupSlot ? (p.lineupSlot === "DST" ? "D/ST" : p.lineupSlot) : POS_LABEL[p.position] || p.position}</span>
+            <div className="os-fl-roster__who">
+              <strong>{p.name}</strong>{" "}
+              <span className="os-muted os-small">
+                {POS_LABEL[p.position] || p.position}
+                {p.team ? ` · ${p.team}` : ""} · {p.perGame}/game
+              </span>
+              <div className="os-small os-muted">
+                {p.why}
+                {p.context ? ` ${p.context}.` : ""}
+              </div>
+            </div>
+            <span className={`os-fl-stance2 os-fl-stance2--${p.stance || "offers"}`}>{p.stanceLabel || p.trade}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
