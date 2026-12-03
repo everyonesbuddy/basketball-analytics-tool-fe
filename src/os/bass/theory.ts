@@ -89,3 +89,24 @@ export function sameNote(played: number, target: number): "yes" | "octave" | "no
   if (Math.abs(played - target) % 12 === 0 && Math.abs(played - target) <= 12) return "octave";
   return "no";
 }
+
+// Movable do: every note named by its distance from the root you pick (your "do").
+// The scale is do re mi fa sol la ti; the notes in between get their sharp syllables.
+export const SOLFEGE = ["do", "di", "re", "ri", "mi", "fa", "fi", "sol", "si", "la", "li", "ti"];
+// Major scale steps from do, in semitones: do re mi fa sol la ti.
+export const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+
+/** The do-re-mi name of a note from your root: "re", or "do'" an octave up and "do," an octave down. */
+export function solfege(midi: number, root: number): string {
+  const diff = midi - root;
+  const name = SOLFEGE[((diff % 12) + 12) % 12];
+  const octave = Math.floor(diff / 12);
+  return octave > 0 ? `${name}${"'".repeat(octave)}` : octave < 0 ? `${name}${",".repeat(-octave)}` : name;
+}
+
+/** The root to count from: the given note name at or just below the lowest note (so most notes count up from it). */
+export function rootFor(pitchClass: number, lowest: number): number {
+  let r = lowest - (((lowest - pitchClass) % 12) + 12) % 12;
+  if (r < 28) r += 12; // not below the open E
+  return r;
+}

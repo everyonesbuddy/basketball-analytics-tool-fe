@@ -3,11 +3,13 @@ import { Link } from "react-router-dom";
 import { FiArrowLeft, FiArrowRight, FiHeadphones, FiMic, FiMinus, FiPlay, FiPlus, FiRotateCcw, FiSquare, FiStar } from "react-icons/fi";
 import os, { errorText } from "../api";
 import { Card, ErrorNote } from "../Bits";
-import Fretboard, { type Dot } from "./Fretboard";
+import Fretboard, { type Dot, type LabelMode } from "./Fretboard";
 import { LESSONS, LEVELS, prepare, type Lesson } from "./lessons";
 import { audio, listen, play, pluck, type Listener } from "./audio";
 import { scoreTake, steadyNote, type Heard, type NoteResult } from "./pitch";
-import { countLabel, midiOf, noteName, sameNote, type Step } from "./theory";
+import { countLabel, midiOf, noteName, rootFor, sameNote, solfege, type Step } from "./theory";
+
+const PITCHES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 import type { BassView } from "./types";
 
 type Mode = "idle" | "hear" | "time" | "step";
@@ -50,7 +52,29 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
   const { steps, starts, total } = useMemo(() => prepare(lesson), [lesson]);
   const [bpm, setBpm] = useState(lesson.bpm);
   const [clickOn, setClickOn] = useState(true);
-  const [names, setNames] = useState(false);
+  // Labels on the neck, remembered between lessons on this device.
+  const [labels, setLabelsState] = useState<LabelMode>(() => {
+    try {
+      const v = localStorage.getItem("bass_labels");
+      return v === "letters" || v === "solfege" || v === "both" ? v : "frets";
+    } catch {
+      return "frets";
+    }
+  });
+  const setLabels = (v: LabelMode) => {
+    setLabelsState(v);
+    try {
+      localStorage.setItem("bass_labels", v);
+    } catch {
+      /* private mode: just this session */
+    }
+  };
+  // "Do" for do-re-mi: the lesson's first note unless you pick another (by note name).
+  const [doPick, setDoPick] = useState<number | null>(null);
+  const played = steps.filter((x) => x.string).map((x) => midiOf(x.string!, x.fret));
+  const firstMidi = played[0] ?? 28;
+  const lowest = played.length ? Math.min(...played) : 28;
+  const root = doPick === null ? firstMidi : rootFor(doPick, lowest);
   const [mode, setMode] = useState<Mode>("idle");
   const [current, setCurrent] = useState(0);
   const [beat, setBeat] = useState<number | null>(null);
@@ -304,7 +328,10 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
             </>
           ) : now?.string ? (
             <>
-              <strong>{noteName(now.midi!)}</strong>
+              <strong>
+                {labels === "solfege" ? solfege(now.midi!, root) : noteName(now.midi!)}
+                {labels === "both" && <span className="os-bass-sol"> · {solfege(now.midi!, root)}</span>}
+              </strong>
               <span>{where(now)}</span>
             </>
           ) : (
@@ -317,7 +344,7 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
             </span>
           )}
         </div>
-        <Fretboard dots={dots} names={names} frets={Math.min(12, Math.max(7, ...steps.map((s) => s.fret + 2)))} onTap={(s, f) => pluck(midiOf(s, f), audio().currentTime + 0.02, 0.8)} />
+        <Fretboard dots={dots} labels={labels} root={root} frets={Math.min(12, Math.max(7, ...steps.map((s) => s.fret + 2)))} onTap={(s, f) => pluck(midiOf(s, f), audio().currentTime + 0.02, 0.8)} />
         <Rhythm lesson={lesson} steps={steps} starts={starts} total={total} current={mode === "idle" && !results ? -1 : current} results={results} />
 
         {message && <p className="os-bass-msg">{message}</p>}
@@ -398,9 +425,28 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
           <label className="os-check os-small">
             <input type="checkbox" checked={clickOn} onChange={(e) => setClickOn(e.target.checked)} /> Click with "Hear it"
           </label>
-          <label className="os-check os-small">
-            <input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> Note names on the neck
+          <label className="os-small">
+            Labels{" "}
+            <select className="os-input" value={labels} onChange={(e) => setLabels(e.target.value as LabelMode)}>
+              <option value="frets">Fret numbers</option>
+              <option value="letters">Letters (C D E)</option>
+              <option value="solfege">Do-re-mi</option>
+              <option value="both">Letters and do-re-mi</option>
+            </select>
           </label>
+          {(labels === "solfege" || labels === "both") && (
+            <label className="os-small">
+              Do is{" "}
+              <select className="os-input" value={doPick === null ? "" : String(doPick)} onChange={(e) => setDoPick(e.target.value === "" ? null : Number(e.target.value))}>
+                <option value="">the first note ({noteName(firstMidi)})</option>
+                {PITCHES.map((n, i) => (
+                  <option key={n} value={i}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <p className="os-small os-muted os-flat os-bass-help">
           <FiHeadphones />
