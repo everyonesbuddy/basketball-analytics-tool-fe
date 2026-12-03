@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
-import { noteName, midiOf, STRINGS, type StringName } from "./theory";
+import { noteName, midiOf, solfege, STRINGS, type StringName } from "./theory";
+
+// What the dots say: fret numbers, letter names, do-re-mi from a root, or letters with do-re-mi under them.
+export type LabelMode = "frets" | "letters" | "solfege" | "both";
 
 export type DotRole = "now" | "next" | "later" | "hit" | "wrong" | "shape" | "heard";
 
@@ -27,7 +30,22 @@ const MARKERS = [3, 5, 7, 9, 15, 17];
  * (the way tab and diagrams show it). Dots show what to play; tap a fret to
  * hear it.
  */
-export default function Fretboard({ dots = [], frets = 12, names = false, onTap }: { dots?: Dot[]; frets?: number; names?: boolean; onTap?: (s: StringName, fret: number) => void }) {
+export default function Fretboard({
+  dots = [],
+  frets = 12,
+  names = false,
+  labels,
+  root,
+  onTap,
+}: {
+  dots?: Dot[];
+  frets?: number;
+  names?: boolean; // older switch: letters instead of fret numbers
+  labels?: LabelMode;
+  root?: number; // midi of "do" for do-re-mi labels
+  onTap?: (s: StringName, fret: number) => void;
+}) {
+  const mode: LabelMode = labels ?? (names ? "letters" : "frets");
   const top = STRINGS.slice().reverse(); // G D A E, top to bottom
   const W = 900;
   const nut = 78;
@@ -102,13 +120,22 @@ export default function Fretboard({ dots = [], frets = 12, names = false, onTap 
         .filter((d) => d.fret <= frets)
         .map((d, i) => {
           const c = COLORS[d.role];
-          const label = d.label ?? (names ? noteName(midiOf(d.string, d.fret)) : d.fret === 0 ? "0" : String(d.fret));
+          const midi = midiOf(d.string, d.fret);
+          const sol = root !== undefined ? solfege(midi, root) : "";
+          const label = d.label ?? (mode === "letters" || mode === "both" ? noteName(midi) : mode === "solfege" && sol ? sol : d.fret === 0 ? "0" : String(d.fret));
+          const under = mode === "both" && sol ? sol : "";
           return (
             <g key={`${d.string}${d.fret}${d.role}${i}`} style={{ pointerEvents: "none" }}>
               <circle cx={centerX(d.fret)} cy={strY(d.string)} r={d.role === "now" ? 13 : 11} fill={c.fill} stroke={c.stroke} strokeWidth={2} className={d.role === "now" ? "os-dot-now" : undefined} />
-              <text x={centerX(d.fret)} y={strY(d.string) + 4} fontSize={11} fontWeight={700} textAnchor="middle" fill={c.text}>
+              <text x={centerX(d.fret)} y={strY(d.string) + 4} fontSize={label.length > 3 ? 9 : 11} fontWeight={700} textAnchor="middle" fill={c.text}>
                 {label}
               </text>
+              {under && (
+                // Top-right of the dot, so it never lands on the next string's dots.
+                <text x={centerX(d.fret) + 14} y={strY(d.string) - 7} fontSize={10} fontWeight={800} textAnchor="start" fill="#c4b5fd" stroke="#1e1b4b" strokeWidth={2.5} paintOrder="stroke">
+                  {under}
+                </text>
+              )}
             </g>
           );
         })}

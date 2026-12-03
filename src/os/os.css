@@ -812,3 +812,4 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-tuner__auto strong { font-size: 0.85rem; }
 .os-tuner__hear { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; font-size: 0.95rem; }
 .os-tuner__hear:hover { color: #1d5fd4; }
+.os-bass-sol { color: #7c3aed; font-weight: 700; }
