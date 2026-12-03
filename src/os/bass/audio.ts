@@ -146,7 +146,11 @@ export interface Listener {
  * when quiet) about 30 times a second, with the audio clock time.
  * Echo cancellation and noise suppression are off: they mangle low notes.
  */
-export async function listen(onPitch: (p: Pitch | null, t: number) => void, sensitivity = 1): Promise<Listener> {
+/**
+ * range: read on every frame, the pitch window to listen in (the tuner narrows it to one string so
+ * overtones and other strings can't pull the reading away). Omitted: the whole bass range.
+ */
+export async function listen(onPitch: (p: Pitch | null, t: number) => void, sensitivity = 1, range?: () => { minF?: number; maxF?: number } | null): Promise<Listener> {
   const c = audio();
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const src = c.createMediaStreamSource(stream);
@@ -162,7 +166,7 @@ export async function listen(onPitch: (p: Pitch | null, t: number) => void, sens
   const minRms = 0.008 / Math.max(0.25, sensitivity);
   const timer = window.setInterval(() => {
     analyser.getFloatTimeDomainData(buf);
-    onPitch(detect(downsample(buf, factor), rate, { minRms }), c.currentTime);
+    onPitch(detect(downsample(buf, factor), rate, { minRms, ...(range?.() || {}) }), c.currentTime);
   }, 33);
   return {
     stop: () => {
