@@ -804,3 +804,11 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 @media (max-width: 640px) { .os-fl-roster li { grid-template-columns: 40px minmax(0, 1fr); } .os-fl-stance2 { grid-column: 2; justify-self: start; white-space: normal; } }
 .os-fl-banner { margin: 6px 0 10px; padding: 8px 12px; border-radius: 10px; background: #fef9c3; color: #713f12; font-size: 0.88rem; }
 .os-fl-tradenote { margin-top: 3px; font-size: 0.8rem; color: #713f12; }
+/* Tuner: the string you picked to tune */
+.os-tuner__pick { display: grid; justify-items: center; gap: 4px; }
+.os-tuner__string.picked { background: #1d5fd4; border-color: #1d5fd4; color: #fff; }
+.os-tuner__string.picked small { color: #dbeafe; }
+.os-tuner__string.picked.ok { background: #15803d; border-color: #15803d; }
+.os-tuner__auto strong { font-size: 0.85rem; }
+.os-tuner__hear { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; font-size: 0.95rem; }
+.os-tuner__hear:hover { color: #1d5fd4; }
