@@ -112,6 +112,7 @@ export type PlanPlayer = Brief & {
   stance?: Stance;
   stanceLabel?: string;
   context?: string; // his position's standing in your league
+  tradeNote?: string | null; // set while trades are closed: how to use him when they open
   lineupSlot?: Slot | null;
 };
 

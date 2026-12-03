@@ -242,10 +242,10 @@ function ReportView({ r }: { r: Report }) {
 
       <Card
         title="Trade ideas"
-        sub={r.tradeDeadline ? (r.deadlinePassed ? "The trade deadline has passed." : `Trade deadline: ${new Date(r.tradeDeadline).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Trades take a 1-day review.`) : undefined}
+        sub={r.tradeDeadline ? (r.deadlinePassed ? "Trades are currently closed in your league. These are ideas for when they open." : `Trade deadline: ${new Date(r.tradeDeadline).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Trades take a 1-day review.`) : undefined}
       >
-        {r.deadlinePassed || r.phase !== "regular" ? (
-          <p className="os-small os-muted">No trades now. Win with your lineup and the waiver wire.</p>
+        {r.phase !== "regular" ? (
+          <p className="os-small os-muted">Trades are currently closed for the playoffs. Improve through your lineup and free agents.</p>
         ) : r.trades.length ? (
           <ul className="os-list">
             {r.trades.map((t) => (
@@ -295,9 +295,10 @@ function KeepTradeCut({ plan, deadlinePassed }: { plan: RosterPlan; deadlinePass
   return (
     <Card
       title="Your roster"
-      sub={`Starters and bench, each with a trade stance for your team in this league. These are suggestions, not rules. Value is per game for the rest of the season (this season's scoring, his last four games, a little of ESPN's projection); players on 90%+ of ESPN rosters don't move on a slump.${plan.openSpots ? ` You have ${plan.openSpots} open roster spot${plan.openSpots === 1 ? "" : "s"}.` : " Your roster is full: any pickup needs a drop."}`}
+      sub={`Starters and bench, each labeled with whether he is a trade asset and what to do with him, for your team in this league. These are suggestions, not rules. Value is per game for the rest of the season (this season's scoring, his last four games, a little of ESPN's projection); players on 90%+ of ESPN rosters don't move on a slump.${plan.openSpots ? ` You have ${plan.openSpots} open roster spot${plan.openSpots === 1 ? "" : "s"}.` : " Your roster is full: any pickup needs a drop."}`}
       accent="#7c3aed"
     >
+      {deadlinePassed && <p className="os-fl-banner">Trades are currently closed in your league. Each player's label still says whether he's a trade asset, for when trades open; until then, a note under him says what to do for now.</p>}
       <p className="os-fl-sub os-fl-sub--fix">Potential upgrades on waivers</p>
       {swaps.length ? (
         <ul className="os-fl-imp">
@@ -317,8 +318,8 @@ function KeepTradeCut({ plan, deadlinePassed }: { plan: RosterPlan; deadlinePass
       ) : null}
       <p className="os-small os-muted" style={{ marginTop: 10 }}>
         {deadlinePassed
-          ? "Trades are closed. When you need a roster spot, swaps and streamers go first, then the players marked cut, then depth; never anyone marked Never cut or Untouchable."
-          : "Each stance is for your team in this league: who you'd never move, who you'd move only for a clear upgrade, who's open to offers, and who you'd try to package in a trade before cutting."}
+          ? "Trades are currently closed. Until they open, when you need a roster spot, drop in this order: one-week pickups and players with a better free agent waiting, then trade assets marked drop him if no deal. Never anyone marked Keep. When trades open, offer the trade assets first."
+          : "Trade asset means another team would want him and you can spare him. Not a trade asset means you'd keep him whatever the offer. If a trade asset doesn't bring a deal, the label says whether to keep him as a backup or drop him."}
       </p>
     </Card>
   );
@@ -345,6 +346,7 @@ function RosterGroup({ title, rows, starters }: { title: string; rows: PlanPlaye
                 {p.why}
                 {p.context ? ` ${p.context}.` : ""}
               </div>
+              {p.tradeNote ? <div className="os-fl-tradenote">{p.tradeNote}</div> : null}
             </div>
             <span className={`os-fl-stance2 os-fl-stance2--${p.stance || "offers"}`}>{p.stanceLabel || p.trade}</span>
           </li>
