@@ -235,7 +235,7 @@ function ReportView({ r }: { r: Report }) {
 
       <Improve r={r} />
 
-      {r.improve?.plan && <KeepTradeCut plan={r.improve.plan} deadlinePassed={r.deadlinePassed || r.phase !== "regular"} />}
+      {r.improve?.plan && <KeepTradeCut plan={r.improve.plan} deadlinePassed={r.deadlinePassed} />}
 
       <div className="os-grid2">
         <RankCard side={r.mine} title={`${r.mine.name}: strengths and weaknesses`} />
@@ -279,14 +279,15 @@ function ReportView({ r }: { r: Report }) {
         title="Trade ideas"
         sub={r.tradeDeadline ? (r.deadlinePassed ? "Trades are currently closed in your league. These are ideas for when they open." : `Trade deadline: ${new Date(r.tradeDeadline).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Trades take a 1-day review.`) : undefined}
       >
-        {r.phase !== "regular" ? (
-          <p className="os-small os-muted">Trades are currently closed for the playoffs. Improve through your lineup and free agents.</p>
+        {r.deadlinePassed && r.phase !== "regular" ? (
+          <p className="os-small os-muted">Trades are closed: your league's trade deadline has passed. Improve through your lineup and free agents. If your league still allows trades, update the trade deadline in Settings.</p>
         ) : r.trades.length ? (
           <ul className="os-list">
             {r.trades.map((t) => (
               <li key={`${t.teamId}:${t.get.playerId}`} className="os-fl-trade">
                 <div>
-                  <strong>{t.team}</strong> has <Who p={t.get} /> on their bench ({pts(t.get.points)}), +{t.gain.toFixed(1)} over {t.replaces ? t.replaces.name : "your starter"}.
+                  <strong>{t.team}</strong>
+                  {t.eliminated ? <span className="os-tag" style={{ marginLeft: 6 }}>Out of the playoffs</span> : null} has <Who p={t.get} /> on their bench ({pts(t.get.points)}), +{t.gain.toFixed(1)} over {t.replaces ? t.replaces.name : "your starter"}.
                 </div>
                 <div className="os-small os-muted">{t.give ? `They're thin at ${POS_LABEL[t.give.position] || t.give.position}: offer ${t.give.name} (${pts(t.give.points)}) from your bench.` : "Nothing on your bench fills a need of theirs; build the offer around what they're thin at."}</div>
               </li>
@@ -653,7 +654,7 @@ function RostersTab({ v, reload }: { v: LeagueView; reload: () => void }) {
         {teams.map((t) => (
           <button key={t._id} className={t._id === team._id ? "on" : ""} onClick={() => setTeamId(t._id)}>
             {t.mine ? "★ " : ""}
-            {t.name} <small>({t.players.length})</small>
+            {t.name} <small>({t.players.length}{t.eliminated ? ", out" : ""})</small>
           </button>
         ))}
       </div>
@@ -664,7 +665,17 @@ function RostersTab({ v, reload }: { v: LeagueView; reload: () => void }) {
           }
           sub={`${team.players.length} of ${size} players (including IR)${v.currentWeek ? ` · projections for week ${v.currentWeek}` : ""}`}
           right={
-            team.mine ? <span className="os-tag os-tag--ok">Your team</span> : <button className="os-btn os-btn--small" onClick={() => save({ mine: true })}>This is my team</button>
+            team.mine ? (
+              <span className="os-tag os-tag--ok">Your team</span>
+            ) : (
+              <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                {/* Teams out of the playoff race are suggested first for trades: they're likelier to deal. */}
+                <button className="os-btn os-btn--small" onClick={() => save({ eliminated: !team.eliminated })} title="Teams out of the playoffs are suggested first for trades">
+                  {team.eliminated ? "Out of the playoffs ✓" : "Mark out of the playoffs"}
+                </button>
+                <button className="os-btn os-btn--small" onClick={() => save({ mine: true })}>This is my team</button>
+              </span>
+            )
           }
         >
           {error && <ErrorNote text={error} />}

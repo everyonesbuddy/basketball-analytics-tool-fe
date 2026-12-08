@@ -7,7 +7,7 @@ export const POSITIONS = ["QB", "RB", "WR", "TE", "DST", "K"] as const;
 export const FLEX_OK = ["RB", "WR", "TE"];
 
 export type RosterPlayer = { playerId: number; name: string; position: string; proTeam: string; slot: Slot };
-export type Team = { _id: string; name: string; mine: boolean; players: RosterPlayer[] };
+export type Team = { _id: string; name: string; mine: boolean; eliminated?: boolean; players: RosterPlayer[] };
 
 export type League = {
   _id: string;
@@ -83,7 +83,7 @@ export type Report = {
   edges: { slot: Slot; mine: Brief | null; theirs: Brief | null; diff: number; edge: "mine" | "theirs" | "even" }[];
   moves: Moves;
   adds: { position: string; replace: Brief | null; options: (Brief & { gain: number; ownershipPct: number | null })[]; drop?: Drop | null }[];
-  trades: { position: string; team: string; teamId: string; get: Brief; give: Brief | null; replaces: Brief | null; gain: number }[];
+  trades: { position: string; team: string; teamId: string; eliminated?: boolean; get: Brief; give: Brief | null; replaces: Brief | null; gain: number }[];
   tradeDeadline: string | null;
   deadlinePassed: boolean;
   ideas: string[];
@@ -91,7 +91,14 @@ export type Report = {
     gameStrong?: { position: string; text: string }[];
     strong?: { position: string; rank: number; of: number; points: number; avg: number; lead: number; starters: string[]; text: string; chip: (Brief & { perGame: number }) | null }[];
     opponent?: string;
-    game: { kind: "lineup" | "add"; position: string; text: string; options: (Brief & { gain: number; ownershipPct: number | null })[] }[];
+    game: {
+      kind: "lineup" | "add";
+      position: string;
+      week?: number | null;
+      text: string;
+      options: (Brief & { gain: number; ownershipPct: number | null })[];
+      trades?: { team: string; teamId: string; eliminated: boolean; player: Brief & { perGame: number | null } }[];
+    }[];
     league: {
       position: string;
       rank: number;
@@ -102,7 +109,7 @@ export type Report = {
       text: string;
       replace: (Brief & { perGame: number }) | null;
       freeAgents: (Brief & { perGame: number; gain: number })[];
-      trades: { team: string; teamId: string; player: Brief & { perGame: number }; gain: number }[];
+      trades: { team: string; teamId: string; eliminated?: boolean; player: Brief & { perGame: number }; gain: number }[];
     }[];
     tradeNote: string;
     plan?: RosterPlan;
