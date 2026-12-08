@@ -57,6 +57,17 @@ export type Side = {
   flags: { kind: string; text: string }[];
 };
 
+export type Moves = { moves: { start: Brief; sit: Brief | null; gain: number; why: string | null }[]; gain: number; best?: number; current?: number; note?: string };
+
+export type WeekPlan = {
+  week: number;
+  current: boolean;
+  played: boolean;
+  mine: { total: number; starters: { slot: Slot; player: Brief | null }[]; flags: { kind: string; text: string }[] };
+  theirs: { total: number; starters: { slot: Slot; player: Brief | null }[] };
+  moves: Moves;
+};
+
 export type Report = {
   week: number;
   weeks: number[];
@@ -67,8 +78,10 @@ export type Report = {
   theirs: Side;
   chance: number;
   margin: number;
+  // A two-week playoff round: each week's best lineup, its changes and both totals (the round total adds them up).
+  byWeek?: WeekPlan[] | null;
   edges: { slot: Slot; mine: Brief | null; theirs: Brief | null; diff: number; edge: "mine" | "theirs" | "even" }[];
-  moves: { moves: { start: Brief; sit: Brief | null; gain: number; why: string | null }[]; gain: number; best?: number; current?: number; note?: string };
+  moves: Moves;
   adds: { position: string; replace: Brief | null; options: (Brief & { gain: number; ownershipPct: number | null })[]; drop?: Drop | null }[];
   trades: { position: string; team: string; teamId: string; get: Brief; give: Brief | null; replaces: Brief | null; gain: number }[];
   tradeDeadline: string | null;
