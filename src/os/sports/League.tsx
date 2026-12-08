@@ -3,7 +3,7 @@ import os, { errorText } from "../api";
 import { Card, ErrorNote, Loading } from "../Bits";
 import { useLoad } from "../useLoad";
 import { FLEX_OK, POSITIONS, SLOTS, STARTING } from "./leagueTypes";
-import type { Brief, FoundPlayer, League, LeagueView, PlanPlayer, Projection, Report, RosterPlan, RosterPlayer, Side, Slot, Team } from "./leagueTypes";
+import type { Brief, FoundPlayer, League, LeagueView, Moves, PlanPlayer, Projection, Report, RosterPlan, RosterPlayer, Side, Slot, Team, WeekPlan } from "./leagueTypes";
 
 /**
  * NFL fantasy: your league with every team's full roster (starters, bench,
@@ -146,13 +146,16 @@ function MatchupTab({ v, reload }: { v: LeagueView; reload: () => void }) {
       </Card>
       {report.error && <ErrorNote text={report.error} />}
       {opp && !r && !report.error && <Loading />}
-      {r && <ReportView r={r} />}
+      {r && <ReportView key={`${r.week}:${r.weeks.join(",")}`} r={r} />}
     </div>
   );
 }
 
 function ReportView({ r }: { r: Report }) {
   const fav = r.chance >= 50;
+  // A two-week round: pick the week to see its lineup (starts on the week you're in).
+  const [wk, setWk] = useState<number>(() => r.byWeek?.find((w) => w.current)?.week ?? r.week);
+  const plan = r.byWeek?.find((w) => w.week === wk) || null;
   return (
     <>
       <Card title={r.label} sub={`Projections: ${r.projectionsFrom}.`}>
@@ -170,6 +173,17 @@ function ReportView({ r }: { r: Report }) {
             <strong>{pts(r.theirs.total)}</strong>
           </div>
         </div>
+        {r.byWeek && (
+          <p className="os-small" style={{ margin: "4px 0 0" }}>
+            {r.byWeek.map((w, i) => (
+              <span key={w.week}>
+                {i > 0 && " · "}
+                Week {w.week}{w.played ? " (played)" : w.current ? " (this week)" : ""}: <span className="os-num">{pts(w.mine.total)}</span> to <span className="os-num">{pts(w.theirs.total)}</span>
+              </span>
+            ))}
+            . The round is both weeks added up, and you set a new lineup each week.
+          </p>
+        )}
         <p className="os-small os-muted">Win chance is rough: it assumes each starter can land about 40% above or below his projection.</p>
       </Card>
 
@@ -181,6 +195,26 @@ function ReportView({ r }: { r: Report }) {
         </ol>
       </Card>
 
+      {r.byWeek && plan ? (
+        <Card title={`Your lineup: week ${plan.week}`} sub={movesSub(plan.moves, plan.played)}>
+          <div className="os-seg" style={{ marginBottom: 10 }}>
+            {r.byWeek.map((w) => (
+              <button key={w.week} className={w.week === wk ? "on" : ""} onClick={() => setWk(w.week)}>
+                Week {w.week}
+                {w.played ? " · played" : w.current ? " · this week" : " · next week"}
+              </button>
+            ))}
+          </div>
+          {!plan.played && <MoveList moves={plan.moves} />}
+          {plan.mine.flags.map((f) => (
+            <p key={f.text} className="os-small" style={{ color: "#b45309", margin: "2px 0" }}>{f.text}</p>
+          ))}
+          <WeekTable r={r} w={plan} />
+          {!plan.current && !plan.played && (
+            <p className="os-small os-muted" style={{ marginTop: 8 }}>Set this one after this week's games: projections, byes and injuries can change by then.</p>
+          )}
+        </Card>
+      ) : (
       <Card title="Your lineup" sub={r.moves.moves.length ? `The best lineup projects +${r.moves.gain.toFixed(1)} over the one you set.` : r.moves.note || "The lineup you set is your best one."}>
         {r.moves.moves.map((m) => (
           // Each player with his own projection, so the swap reads right: Jeanty (Bye) 0.0 out, Higgins 13.8 in.
@@ -197,6 +231,7 @@ function ReportView({ r }: { r: Report }) {
         ))}
         <SlotTable r={r} />
       </Card>
+      )}
 
       <Improve r={r} />
 
@@ -429,6 +464,71 @@ function Improve({ r }: { r: Report }) {
       )}
       {im.tradeNote && <p className="os-small os-muted">{im.tradeNote}</p>}
     </Card>
+  );
+}
+
+function movesSub(m: Moves, played: boolean) {
+  if (played) return "Already played. This is how the best lineup projected for it.";
+  return m.moves.length ? `The best lineup this week projects +${m.gain.toFixed(1)} over the one you set.` : m.note || "The lineup you set is your best one for this week.";
+}
+
+/** The swaps for one week, each player with his own projection for that week. */
+function MoveList({ moves }: { moves: Moves }) {
+  return (
+    <>
+      {moves.moves.map((m) => (
+        <div key={m.start.playerId} className="os-fl-move">
+          <span className="os-tag os-tag--ok">Start</span> <Who p={m.start} /> <span className="os-small os-num">{pts(m.start.points)}</span>
+          {m.sit && (
+            <>
+              {" "}
+              <span className="os-muted os-small">instead of</span> <Who p={m.sit} /> <span className="os-small os-num">{pts(m.sit.points)}</span>
+            </>
+          )}
+          <span className="os-small"> · +{m.gain.toFixed(1)} to your lineup</span>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** One week's best lineups side by side, slot by slot. */
+function WeekTable({ r, w }: { r: Report; w: WeekPlan }) {
+  return (
+    <table className="os-table os-table--wide os-fl-slots">
+      <thead>
+        <tr>
+          <th>Slot</th>
+          <th>{r.mine.name}</th>
+          <th className="os-num">Pts</th>
+          <th className="os-num">Pts</th>
+          <th>{r.theirs.name}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {w.mine.starters.map((s, i) => {
+          const t = w.theirs.starters[i]?.player || null;
+          const diff = (s.player?.points || 0) - (t?.points || 0);
+          const edge = Math.abs(diff) < 1 ? "even" : diff > 0 ? "mine" : "theirs";
+          return (
+            <tr key={`${s.slot}${i}`} className={`edge-${edge}`}>
+              <td>{s.slot === "DST" ? "D/ST" : s.slot}</td>
+              <td><Who p={s.player} /></td>
+              <td className="os-num">{pts(s.player?.points)}</td>
+              <td className="os-num">{pts(t?.points)}</td>
+              <td><Who p={t} /></td>
+            </tr>
+          );
+        })}
+        <tr>
+          <td><strong>Total</strong></td>
+          <td />
+          <td className="os-num"><strong>{pts(w.mine.total)}</strong></td>
+          <td className="os-num"><strong>{pts(w.theirs.total)}</strong></td>
+          <td />
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
