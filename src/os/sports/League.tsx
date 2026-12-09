@@ -3,7 +3,7 @@ import os, { errorText } from "../api";
 import { Card, ErrorNote, Loading } from "../Bits";
 import { useLoad } from "../useLoad";
 import { FLEX_OK, POSITIONS, SLOTS, STARTING } from "./leagueTypes";
-import type { Brief, FoundPlayer, League, LeagueView, Status, StandingRow, Moves, PlanPlayer, Projection, Report, RosterPlan, RosterPlayer, Side, Slot, Team, WeekPlan } from "./leagueTypes";
+import type { Brief, Claim, FoundPlayer, League, LeagueView, Status, StandingRow, Moves, PlanPlayer, Projection, Report, RosterPlan, RosterPlayer, Side, Slot, Team, WeekPlan } from "./leagueTypes";
 
 /**
  * NFL fantasy: your league with every team's full roster (starters, bench,
@@ -228,6 +228,8 @@ function ReportView({ r }: { r: Report }) {
         </Card>
       )}
 
+      {r.waivers && <Waivers w={r.waivers} />}
+
       {r.byWeek && plan ? (
         <Card title={`Your lineup: week ${plan.week}`} sub={movesSub(plan.moves, plan.played)}>
           <div className="os-seg" style={{ marginBottom: 10 }}>
@@ -422,6 +424,67 @@ function RosterGroup({ title, rows, starters }: { title: string; rows: PlanPlaye
         ))}
       </ul>
     </div>
+  );
+}
+
+const CHANCE: Record<Claim["chance"], { label: string; cls: string }> = {
+  yours: { label: "Likely yours", cls: "os-tag--ok" },
+  likely: { label: "Likely yours", cls: "os-tag--ok" },
+  contested: { label: "Contested", cls: "os-tag--warn" },
+  "long shot": { label: "Long shot", cls: "os-tag--warn" },
+};
+
+/** Waiver claims: your place in line, who ahead of you wants the same players, and the order to claim. */
+function Waivers({ w }: { w: NonNullable<Report["waivers"]> }) {
+  return (
+    <Card
+      title="Waiver claims"
+      sub={w.myPriority ? `You're ${ord(w.myPriority)} of ${w.of} in waiver order this week (worst record claims first).` : undefined}
+      accent="#7c3aed"
+    >
+      {w.needsStandings ? (
+        <p className="os-small os-muted">{w.text}</p>
+      ) : (
+        <>
+          <table className="os-table os-table--wide">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Claim</th>
+                <th>Drop</th>
+                <th>Chance</th>
+                <th>Who ahead of you wants him</th>
+              </tr>
+            </thead>
+            <tbody>
+              {w.claims.map((c) => (
+                <tr key={`${c.order}-${c.add.playerId}`}>
+                  <td>{c.order}</td>
+                  <td>
+                    {c.backup && <span className="os-small os-muted">Backup: </span>}
+                    <strong>{c.add.name}</strong> <span className="os-muted os-small">{POS_LABEL[c.position] || c.position}{c.add.points !== null ? ` · ${pts(c.add.points)}` : ""}</span>
+                  </td>
+                  <td>{c.drop || <span className="os-muted os-small">Open spot</span>}</td>
+                  <td>
+                    <span className={`os-tag ${CHANCE[c.chance].cls}`}>{CHANCE[c.chance].label}</span>
+                  </td>
+                  <td className="os-small">
+                    {c.rivals.length
+                      ? c.rivals.map((rv) => `${rv.team} (${ord(rv.priority)}${rv.status === "out" ? ", out of the race" : ""}): ${rv.why}`).join("; ")
+                      : <span className="os-muted">Nobody</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ul className="os-fl-imp" style={{ marginTop: 8 }}>
+            {w.tips.map((t) => (
+              <li key={t} className="os-small">{t}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
   );
 }
 
