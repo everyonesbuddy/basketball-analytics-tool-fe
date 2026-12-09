@@ -81,7 +81,17 @@ export type WeekPlan = {
   moves: Moves;
 };
 
+export type Claim = {
+  order: number;
+  position: string;
+  add: { playerId: number; name: string; points: number | null };
+  drop: string | null;
+  backup: boolean;
+  chance: "yours" | "likely" | "contested" | "long shot";
+  rivals: { team: string; priority: number; status: string | null; why: string }[];
+};
 export type Report = {
+  waivers?: { myPriority: number | null; of: number; ahead: { team: string; priority: number; status: string | null }[]; claims: Claim[]; needsStandings?: boolean; text: string; tips: string[] } | null;
   standings?: { week: number | null; stale: boolean; rows: StandingRow[]; them: StandingRow | null };
   week: number;
   weeks: number[];
