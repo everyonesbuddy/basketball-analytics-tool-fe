@@ -3,7 +3,7 @@ import os, { errorText } from "../api";
 import { Card, ErrorNote, Loading } from "../Bits";
 import { useLoad } from "../useLoad";
 import { FLEX_OK, POSITIONS, SLOTS, STARTING } from "./leagueTypes";
-import type { Brief, FoundPlayer, League, LeagueView, Moves, PlanPlayer, Projection, Report, RosterPlan, RosterPlayer, Side, Slot, Team, WeekPlan } from "./leagueTypes";
+import type { Brief, FoundPlayer, League, LeagueView, Status, StandingRow, Moves, PlanPlayer, Projection, Report, RosterPlan, RosterPlayer, Side, Slot, Team, WeekPlan } from "./leagueTypes";
 
 /**
  * NFL fantasy: your league with every team's full roster (starters, bench,
@@ -51,7 +51,7 @@ export default function FantasyLeague() {
 
 function LeagueScreen({ id }: { id: string }) {
   const view = useLoad(() => os.get(`/fantasy-leagues/${id}`).then((r) => r.data as LeagueView), id);
-  const [picked, setTab] = useState<"matchup" | "rosters" | "settings" | null>(null);
+  const [picked, setTab] = useState<"matchup" | "standings" | "rosters" | "settings" | null>(null);
   const v = view.data;
   if (view.error) return <ErrorNote text={view.error} />;
   if (!v) return <Loading />;
@@ -69,14 +69,15 @@ function LeagueScreen({ id }: { id: string }) {
           </span>
         </div>
         <div className="os-seg">
-          {(["matchup", "rosters", "settings"] as const).map((t) => (
+          {(["matchup", "standings", "rosters", "settings"] as const).map((t) => (
             <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-              {t === "matchup" ? "This week's matchup" : t === "rosters" ? "Rosters" : "League settings"}
+              {t === "matchup" ? "This week's matchup" : t === "standings" ? "Standings" : t === "rosters" ? "Rosters" : "League settings"}
             </button>
           ))}
         </div>
       </div>
-      {tab === "matchup" && <MatchupTab v={v} reload={view.reload} />}
+      {tab === "matchup" && <MatchupTab v={v} reload={view.reload} onStandings={() => setTab("standings")} />}
+      {tab === "standings" && <StandingsTab v={v} reload={view.reload} />}
       {tab === "rosters" && <RostersTab v={v} reload={view.reload} />}
       {tab === "settings" && <SettingsTab v={v} reload={view.reload} />}
     </div>
@@ -105,7 +106,7 @@ function Who({ p }: { p: Brief | null }) {
   );
 }
 
-function MatchupTab({ v, reload }: { v: LeagueView; reload: () => void }) {
+function MatchupTab({ v, reload, onStandings }: { v: LeagueView; reload: () => void; onStandings: () => void }) {
   const mine = v.league.teams.find((t) => t.mine);
   const [week, setWeek] = useState<number>(v.currentWeek || 1);
   const saved = v.league.schedule.find((s) => s.week === week)?.teamId || "";
@@ -146,6 +147,12 @@ function MatchupTab({ v, reload }: { v: LeagueView; reload: () => void }) {
       </Card>
       {report.error && <ErrorNote text={report.error} />}
       {opp && !r && !report.error && <Loading />}
+      {r?.standings?.stale && (
+        <p className="os-fl-banner">
+          {r.standings.week ? `Standings are from week ${r.standings.week}.` : "No standings yet."} Update them for better trade ideas (who's out and likely to sell, who's on the bubble).{" "}
+          <button className="os-btn os-btn--small" onClick={onStandings}>Update standings</button>
+        </p>
+      )}
       {r && <ReportView key={`${r.week}:${r.weeks.join(",")}`} r={r} />}
     </div>
   );
@@ -287,7 +294,7 @@ function ReportView({ r }: { r: Report }) {
               <li key={`${t.teamId}:${t.get.playerId}`} className="os-fl-trade">
                 <div>
                   <strong>{t.team}</strong>
-                  {t.eliminated ? <span className="os-tag" style={{ marginLeft: 6 }}>Out of the playoffs</span> : null} has <Who p={t.get} /> on their bench ({pts(t.get.points)}), +{t.gain.toFixed(1)} over {t.replaces ? t.replaces.name : "your starter"}.
+                  {t.note ? <span className={`os-tag${t.status === "out" ? " os-tag--ok" : ""}`} style={{ marginLeft: 6 }}>{t.note}</span> : null} has <Who p={t.get} /> on their bench ({pts(t.get.points)}), +{t.gain.toFixed(1)} over {t.replaces ? t.replaces.name : "your starter"}.
                 </div>
                 <div className="os-small os-muted">{t.give ? `They're thin at ${POS_LABEL[t.give.position] || t.give.position}: offer ${t.give.name} (${pts(t.give.points)}) from your bench.` : "Nothing on your bench fills a need of theirs; build the offer around what they're thin at."}</div>
               </li>
@@ -628,6 +635,163 @@ function WeekTag({ w }: { w?: Projection }) {
 
 const slotsFor = (position: string): Slot[] => [...(STARTING.includes(position as Slot) ? [position as Slot] : []), ...(FLEX_OK.includes(position) ? (["FLEX"] as Slot[]) : []), "BE", "IR"];
 
+// ── Standings ──────────────────────────────────────────────────────────────
+
+const STATUS_LABEL: Record<Status, string> = { in: "In", bubble: "Bubble", out: "Out" };
+type Draft = { teamId: string; name: string; mine: boolean; wins: number; losses: number; ties: number; status: Status | null };
+
+/** Same rules as the backend (utils/os/fantasyStandings.js), so the table updates as you type. */
+function rank(rows: Draft[], spots: number, playoffs: boolean): StandingRow[] {
+  const games = (t: Draft) => t.wins + t.losses + t.ties;
+  const pct = (t: Draft) => (games(t) ? (t.wins + 0.5 * t.ties) / games(t) : 0);
+  const behind = (a: Draft, b: Draft) => (b.wins - a.wins + (a.losses - b.losses)) / 2;
+  const any = rows.some((t) => games(t) > 0);
+  const sorted = [...rows].sort((a, b) => pct(b) - pct(a) || b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name));
+  const n = Math.min(spots, sorted.length);
+  const lastIn = sorted[n - 1];
+  const firstOut = sorted[n];
+  return sorted.map((t, i) => {
+    const r = i + 1;
+    let auto: Status | null = null;
+    if (any && n) {
+      if (playoffs) auto = r <= n ? "in" : "out";
+      else if (r <= n) auto = firstOut && behind(firstOut, t) < 1 ? "bubble" : "in";
+      else auto = lastIn && behind(t, lastIn) <= 1 ? "bubble" : "out";
+    }
+    return { teamId: t.teamId, name: t.name, mine: t.mine, wins: t.wins, losses: t.losses, ties: t.ties, rank: r, record: `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`, auto, status: t.status || auto, gamesBehind: lastIn && r > n ? behind(t, lastIn) : 0 };
+  });
+}
+
+function StandingsTab({ v, reload }: { v: LeagueView; reload: () => void }) {
+  const lg = v.league;
+  const fromTeams = (): Draft[] =>
+    lg.teams.map((t) => ({ teamId: t._id, name: t.name, mine: t.mine, wins: t.wins || 0, losses: t.losses || 0, ties: t.ties || 0, status: t.status || (t.eliminated ? "out" : null) }));
+  const [rows, setRows] = useState<Draft[]>(fromTeams);
+  // Standings after last week's games: in week 14, they're as of week 13.
+  const [week, setWeek] = useState<number>(() => lg.standingsWeek ?? Math.max(1, (v.currentWeek || 2) - 1));
+  const [paste, setPaste] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const playoffs = week >= lg.regularSeasonWeeks;
+  const table = rank(rows, lg.playoffTeams, playoffs);
+  const set = (id: string, patch: Partial<Draft>) => setRows((rs) => rs.map((r) => (r.teamId === id ? { ...r, ...patch } : r)));
+  const bump = (id: string, key: "wins" | "losses", by: number) => setRows((rs) => rs.map((r) => (r.teamId === id ? { ...r, [key]: Math.max(0, r[key] + by) } : r)));
+  const dirty = JSON.stringify(rows) !== JSON.stringify(fromTeams()) || week !== lg.standingsWeek;
+
+  const read = async () => {
+    setError("");
+    setNote("");
+    try {
+      const res = await os.post(`/fantasy-leagues/${lg._id}/standings/read`, { text: paste });
+      const got = res.data.rows as { teamId: string; wins: number; losses: number; ties: number }[];
+      setRows((rs) => rs.map((r) => {
+        const g = got.find((x) => x.teamId === r.teamId);
+        return g ? { ...r, wins: g.wins, losses: g.losses, ties: g.ties } : r;
+      }));
+      const missing = res.data.missing as string[];
+      setNote(`Read ${got.length} of ${lg.teams.length} teams.${missing.length ? ` Not found: ${missing.join(", ")} (fix those by hand, or make the names match ESPN's).` : ""} Check them, then save.`);
+      setPaste("");
+    } catch (err) {
+      setError(errorText(err, "Couldn't read that."));
+    }
+  };
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await os.put(`/fantasy-leagues/${lg._id}/standings`, { week, teams: rows.map((r) => ({ teamId: r.teamId, wins: r.wins, losses: r.losses, ties: r.ties, status: r.status })) });
+      setNote("Saved. Trade ideas now use these standings.");
+      reload();
+    } catch (err) {
+      setError(errorText(err, "Couldn't save the standings."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="os-fl-grid">
+      <Card
+        title="Standings"
+        sub={`Top ${lg.playoffTeams} make the playoffs. Status is worked out from the records (Bubble: within a game of the cut); tap one to set it yourself, e.g. a team that lost in the playoffs. Teams that are out come first in trade ideas.`}
+        right={
+          <label className="os-small">
+            As of week{" "}
+            <input className="os-input" type="number" min={0} max={18} value={week} onChange={(e) => setWeek(Math.max(0, Math.min(18, Number(e.target.value) || 0)))} style={{ width: 64 }} />
+          </label>
+        }
+      >
+        {error && <ErrorNote text={error} />}
+        <table className="os-table os-table--wide">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Team</th>
+              <th>W</th>
+              <th>L</th>
+              <th>T</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {table.map((t) => {
+              const d = rows.find((r) => r.teamId === t.teamId)!;
+              return (
+                <tr key={t.teamId} style={t.rank === lg.playoffTeams ? { borderBottom: "2px solid #94a3b8" } : undefined}>
+                  <td>{t.rank}</td>
+                  <td>
+                    {t.mine ? "★ " : ""}
+                    {t.name}
+                    {t.gamesBehind > 0 && <span className="os-small os-muted"> · {t.gamesBehind} GB</span>}
+                  </td>
+                  <td>
+                    <span className="os-row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                      <input className="os-input" type="number" min={0} value={d.wins} onChange={(e) => set(t.teamId, { wins: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 56 }} aria-label={`${t.name} wins`} />
+                      <button className="os-btn os-btn--small" onClick={() => bump(t.teamId, "wins", 1)} aria-label={`${t.name}: add a win`}>+W</button>
+                    </span>
+                  </td>
+                  <td>
+                    <span className="os-row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                      <input className="os-input" type="number" min={0} value={d.losses} onChange={(e) => set(t.teamId, { losses: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 56 }} aria-label={`${t.name} losses`} />
+                      <button className="os-btn os-btn--small" onClick={() => bump(t.teamId, "losses", 1)} aria-label={`${t.name}: add a loss`}>+L</button>
+                    </span>
+                  </td>
+                  <td>
+                    <input className="os-input" type="number" min={0} value={d.ties} onChange={(e) => set(t.teamId, { ties: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 50 }} aria-label={`${t.name} ties`} />
+                  </td>
+                  <td>
+                    <select className="os-input" value={d.status || ""} onChange={(e) => set(t.teamId, { status: (e.target.value || null) as Status | null })} aria-label={`${t.name} status`}>
+                      <option value="">{t.auto ? `Auto: ${STATUS_LABEL[t.auto]}` : "Auto"}</option>
+                      <option value="in">In</option>
+                      <option value="bubble">Bubble</option>
+                      <option value="out">Out</option>
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="os-row" style={{ marginTop: 10 }}>
+          <button className="os-btn os-btn--primary" disabled={busy || !dirty} onClick={save}>
+            {busy ? "Saving…" : "Save standings"}
+          </button>
+          {note && <span className="os-small os-muted">{note}</span>}
+        </div>
+      </Card>
+      <Card title="Paste from ESPN" sub="Fastest: on ESPN, open your league's Standings, select the table, copy, and paste it here. Team names need to match the ones in Rosters.">
+        <textarea className="os-input" rows={6} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"1  Team Name  10  3  0  .769\n2  Another Team  9  4  0  .692\n..."} style={{ width: "100%" }} />
+        <div className="os-row" style={{ marginTop: 8 }}>
+          <button className="os-btn" disabled={!paste.trim()} onClick={read}>
+            Read standings
+          </button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 function RostersTab({ v, reload }: { v: LeagueView; reload: () => void }) {
   const teams = v.league.teams;
   const [teamId, setTeamId] = useState((teams.find((t) => t.mine) || teams[0])?._id || "");
@@ -654,7 +818,7 @@ function RostersTab({ v, reload }: { v: LeagueView; reload: () => void }) {
         {teams.map((t) => (
           <button key={t._id} className={t._id === team._id ? "on" : ""} onClick={() => setTeamId(t._id)}>
             {t.mine ? "★ " : ""}
-            {t.name} <small>({t.players.length}{t.eliminated ? ", out" : ""})</small>
+            {t.name} <small>({t.players.length}{t.status === "out" || t.eliminated ? ", out" : ""})</small>
           </button>
         ))}
       </div>
@@ -668,13 +832,7 @@ function RostersTab({ v, reload }: { v: LeagueView; reload: () => void }) {
             team.mine ? (
               <span className="os-tag os-tag--ok">Your team</span>
             ) : (
-              <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                {/* Teams out of the playoff race are suggested first for trades: they're likelier to deal. */}
-                <button className="os-btn os-btn--small" onClick={() => save({ eliminated: !team.eliminated })} title="Teams out of the playoffs are suggested first for trades">
-                  {team.eliminated ? "Out of the playoffs ✓" : "Mark out of the playoffs"}
-                </button>
-                <button className="os-btn os-btn--small" onClick={() => save({ mine: true })}>This is my team</button>
-              </span>
+              <button className="os-btn os-btn--small" onClick={() => save({ mine: true })}>This is my team</button>
             )
           }
         >
