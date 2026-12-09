@@ -16,10 +16,11 @@ export type Team = {
   wins?: number;
   losses?: number;
   ties?: number;
+  pointsFor?: number; // points scored: breaks ties
   status?: Status | null; // set by you; empty = worked out from the standings
   players: RosterPlayer[];
 };
-export type StandingRow = { teamId: string; name: string; mine: boolean; wins: number; losses: number; ties: number; rank: number; record: string; auto: Status | null; status: Status | null; gamesBehind: number };
+export type StandingRow = { teamId: string; name: string; mine: boolean; wins: number; losses: number; ties: number; pointsFor?: number; rank: number; record: string; auto: Status | null; status: Status | null; gamesBehind: number };
 
 export type League = {
   _id: string;
