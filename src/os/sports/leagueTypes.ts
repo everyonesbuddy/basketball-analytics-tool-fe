@@ -7,7 +7,19 @@ export const POSITIONS = ["QB", "RB", "WR", "TE", "DST", "K"] as const;
 export const FLEX_OK = ["RB", "WR", "TE"];
 
 export type RosterPlayer = { playerId: number; name: string; position: string; proTeam: string; slot: Slot };
-export type Team = { _id: string; name: string; mine: boolean; eliminated?: boolean; players: RosterPlayer[] };
+export type Status = "in" | "bubble" | "out";
+export type Team = {
+  _id: string;
+  name: string;
+  mine: boolean;
+  eliminated?: boolean;
+  wins?: number;
+  losses?: number;
+  ties?: number;
+  status?: Status | null; // set by you; empty = worked out from the standings
+  players: RosterPlayer[];
+};
+export type StandingRow = { teamId: string; name: string; mine: boolean; wins: number; losses: number; ties: number; rank: number; record: string; auto: Status | null; status: Status | null; gamesBehind: number };
 
 export type League = {
   _id: string;
@@ -22,6 +34,7 @@ export type League = {
   playoffTeams: number;
   playoffRounds: number[];
   tradeDeadline: string | null;
+  standingsWeek?: number | null;
   rules: string[];
   teams: Team[];
   schedule: { week: number; teamId: string }[];
@@ -69,6 +82,7 @@ export type WeekPlan = {
 };
 
 export type Report = {
+  standings?: { week: number | null; stale: boolean; rows: StandingRow[]; them: StandingRow | null };
   week: number;
   weeks: number[];
   label: string;
@@ -83,7 +97,7 @@ export type Report = {
   edges: { slot: Slot; mine: Brief | null; theirs: Brief | null; diff: number; edge: "mine" | "theirs" | "even" }[];
   moves: Moves;
   adds: { position: string; replace: Brief | null; options: (Brief & { gain: number; ownershipPct: number | null })[]; drop?: Drop | null }[];
-  trades: { position: string; team: string; teamId: string; eliminated?: boolean; get: Brief; give: Brief | null; replaces: Brief | null; gain: number }[];
+  trades: { position: string; team: string; teamId: string; eliminated?: boolean; status?: Status | null; note?: string; get: Brief; give: Brief | null; replaces: Brief | null; gain: number }[];
   tradeDeadline: string | null;
   deadlinePassed: boolean;
   ideas: string[];
