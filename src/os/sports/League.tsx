@@ -202,6 +202,32 @@ function ReportView({ r }: { r: Report }) {
         </ol>
       </Card>
 
+      {r.improve?.weekPlan && (
+        <Card
+          title={`Your moves${r.improve.weekPlan.week ? ` for week ${r.improve.weekPlan.week}` : ""}`}
+          sub="Everything for this week in one list: each pickup has its own drop, and nobody who starts this week is dropped."
+          accent="#b45309"
+        >
+          <ol className="os-fl-ideas">
+            {r.improve.weekPlan.steps.map((st) => (
+              <li key={st.text}>
+                <span className={`os-tag${st.kind === "add" ? " os-tag--ok" : ""}`} style={{ marginRight: 6 }}>
+                  {st.kind === "start" ? "Start" : st.kind === "add" ? "Pick up" : "Optional"}
+                </span>
+                {st.text}
+              </li>
+            ))}
+          </ol>
+          {r.improve.weekPlan.notes.length > 0 && (
+            <ul className="os-fl-imp" style={{ marginTop: 8 }}>
+              {r.improve.weekPlan.notes.map((n) => (
+                <li key={n} className="os-small">{n}</li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
       {r.byWeek && plan ? (
         <Card title={`Your lineup: week ${plan.week}`} sub={movesSub(plan.moves, plan.played)}>
           <div className="os-seg" style={{ marginBottom: 10 }}>
