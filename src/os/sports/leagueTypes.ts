@@ -102,6 +102,13 @@ export type Report = {
   deadlinePassed: boolean;
   ideas: string[];
   improve?: {
+    // The week's roster moves as one list: each pickup with its own drop.
+    weekPlan?: {
+      week: number | null;
+      text: string;
+      steps: { kind: "start" | "add" | "swap"; text: string; add?: string; drop?: string | null; week?: number | null }[];
+      notes: string[];
+    } | null;
     gameStrong?: { position: string; text: string }[];
     strong?: { position: string; rank: number; of: number; points: number; avg: number; lead: number; starters: string[]; text: string; chip: (Brief & { perGame: number }) | null }[];
     opponent?: string;
