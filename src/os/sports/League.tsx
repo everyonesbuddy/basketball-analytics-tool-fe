@@ -727,7 +727,7 @@ const slotsFor = (position: string): Slot[] => [...(STARTING.includes(position a
 // ── Standings ──────────────────────────────────────────────────────────────
 
 const STATUS_LABEL: Record<Status, string> = { in: "In", bubble: "Bubble", out: "Out" };
-type Draft = { teamId: string; name: string; mine: boolean; wins: number; losses: number; ties: number; status: Status | null };
+type Draft = { teamId: string; name: string; mine: boolean; wins: number; losses: number; ties: number; pointsFor: number; status: Status | null };
 
 /** Same rules as the backend (utils/os/fantasyStandings.js), so the table updates as you type. */
 function rank(rows: Draft[], spots: number, playoffs: boolean): StandingRow[] {
@@ -735,7 +735,8 @@ function rank(rows: Draft[], spots: number, playoffs: boolean): StandingRow[] {
   const pct = (t: Draft) => (games(t) ? (t.wins + 0.5 * t.ties) / games(t) : 0);
   const behind = (a: Draft, b: Draft) => (b.wins - a.wins + (a.losses - b.losses)) / 2;
   const any = rows.some((t) => games(t) > 0);
-  const sorted = [...rows].sort((a, b) => pct(b) - pct(a) || b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name));
+  // Same record: more points scored ranks higher (your league's tiebreaker).
+  const sorted = [...rows].sort((a, b) => pct(b) - pct(a) || b.wins - a.wins || a.losses - b.losses || b.pointsFor - a.pointsFor || a.name.localeCompare(b.name));
   const n = Math.min(spots, sorted.length);
   const lastIn = sorted[n - 1];
   const firstOut = sorted[n];
@@ -747,14 +748,14 @@ function rank(rows: Draft[], spots: number, playoffs: boolean): StandingRow[] {
       else if (r <= n) auto = firstOut && behind(firstOut, t) < 1 ? "bubble" : "in";
       else auto = lastIn && behind(t, lastIn) <= 1 ? "bubble" : "out";
     }
-    return { teamId: t.teamId, name: t.name, mine: t.mine, wins: t.wins, losses: t.losses, ties: t.ties, rank: r, record: `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`, auto, status: t.status || auto, gamesBehind: lastIn && r > n ? behind(t, lastIn) : 0 };
+    return { teamId: t.teamId, name: t.name, mine: t.mine, wins: t.wins, losses: t.losses, ties: t.ties, pointsFor: t.pointsFor, rank: r, record: `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`, auto, status: t.status || auto, gamesBehind: lastIn && r > n ? behind(t, lastIn) : 0 };
   });
 }
 
 function StandingsTab({ v, reload }: { v: LeagueView; reload: () => void }) {
   const lg = v.league;
   const fromTeams = (): Draft[] =>
-    lg.teams.map((t) => ({ teamId: t._id, name: t.name, mine: t.mine, wins: t.wins || 0, losses: t.losses || 0, ties: t.ties || 0, status: t.status || (t.eliminated ? "out" : null) }));
+    lg.teams.map((t) => ({ teamId: t._id, name: t.name, mine: t.mine, wins: t.wins || 0, losses: t.losses || 0, ties: t.ties || 0, pointsFor: t.pointsFor || 0, status: t.status || (t.eliminated ? "out" : null) }));
   const [rows, setRows] = useState<Draft[]>(fromTeams);
   // Standings after last week's games: in week 14, they're as of week 13.
   const [week, setWeek] = useState<number>(() => lg.standingsWeek ?? Math.max(1, (v.currentWeek || 2) - 1));
@@ -773,10 +774,10 @@ function StandingsTab({ v, reload }: { v: LeagueView; reload: () => void }) {
     setNote("");
     try {
       const res = await os.post(`/fantasy-leagues/${lg._id}/standings/read`, { text: paste });
-      const got = res.data.rows as { teamId: string; wins: number; losses: number; ties: number }[];
+      const got = res.data.rows as { teamId: string; wins: number; losses: number; ties: number; pointsFor?: number }[];
       setRows((rs) => rs.map((r) => {
         const g = got.find((x) => x.teamId === r.teamId);
-        return g ? { ...r, wins: g.wins, losses: g.losses, ties: g.ties } : r;
+        return g ? { ...r, wins: g.wins, losses: g.losses, ties: g.ties, pointsFor: g.pointsFor ?? r.pointsFor } : r;
       }));
       const missing = res.data.missing as string[];
       setNote(`Read ${got.length} of ${lg.teams.length} teams.${missing.length ? ` Not found: ${missing.join(", ")} (fix those by hand, or make the names match ESPN's).` : ""} Check them, then save.`);
@@ -789,7 +790,7 @@ function StandingsTab({ v, reload }: { v: LeagueView; reload: () => void }) {
     setBusy(true);
     setError("");
     try {
-      await os.put(`/fantasy-leagues/${lg._id}/standings`, { week, teams: rows.map((r) => ({ teamId: r.teamId, wins: r.wins, losses: r.losses, ties: r.ties, status: r.status })) });
+      await os.put(`/fantasy-leagues/${lg._id}/standings`, { week, teams: rows.map((r) => ({ teamId: r.teamId, wins: r.wins, losses: r.losses, ties: r.ties, pointsFor: r.pointsFor, status: r.status })) });
       setNote("Saved. Trade ideas now use these standings.");
       reload();
     } catch (err) {
@@ -803,7 +804,7 @@ function StandingsTab({ v, reload }: { v: LeagueView; reload: () => void }) {
     <div className="os-fl-grid">
       <Card
         title="Standings"
-        sub={`Top ${lg.playoffTeams} make the playoffs. Status is worked out from the records (Bubble: within a game of the cut); tap one to set it yourself, e.g. a team that lost in the playoffs. Teams that are out come first in trade ideas.`}
+        sub={`Top ${lg.playoffTeams} make the playoffs. Same record: more points scored (PF) ranks higher, which also sets the waiver order. Status is worked out from the records (Bubble: within a game of the cut); tap one to set it yourself, e.g. a team that lost in the playoffs. Teams that are out come first in trade ideas.`}
         right={
           <label className="os-small">
             As of week{" "}
@@ -820,6 +821,7 @@ function StandingsTab({ v, reload }: { v: LeagueView; reload: () => void }) {
               <th>W</th>
               <th>L</th>
               <th>T</th>
+              <th title="Points scored: breaks ties">PF</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -848,6 +850,9 @@ function StandingsTab({ v, reload }: { v: LeagueView; reload: () => void }) {
                   </td>
                   <td>
                     <input className="os-input" type="number" min={0} value={d.ties} onChange={(e) => set(t.teamId, { ties: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 50 }} aria-label={`${t.name} ties`} />
+                  </td>
+                  <td>
+                    <input className="os-input" type="number" min={0} step="0.1" value={d.pointsFor || ""} placeholder="0" onChange={(e) => set(t.teamId, { pointsFor: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 84 }} aria-label={`${t.name} points scored`} />
                   </td>
                   <td>
                     <select className="os-input" value={d.status || ""} onChange={(e) => set(t.teamId, { status: (e.target.value || null) as Status | null })} aria-label={`${t.name} status`}>
