@@ -38,7 +38,7 @@ export type League = {
   standingsWeek?: number | null;
   rules: string[];
   teams: Team[];
-  schedule: { week: number; teamId: string }[];
+  schedule: { week: number; teamId: string; myScore?: number | null; theirScore?: number | null }[];
 };
 
 export type LeagueView = {
@@ -77,6 +77,9 @@ export type WeekPlan = {
   week: number;
   current: boolean;
   played: boolean;
+  // A played week's final score once you've entered it (it replaces the projection in the round total).
+  final?: { mine: number; theirs: number } | null;
+  needsScore?: boolean;
   mine: { total: number; starters: { slot: Slot; player: Brief | null }[]; flags: { kind: string; text: string }[] };
   theirs: { total: number; starters: { slot: Slot; player: Brief | null }[] };
   moves: Moves;
@@ -105,6 +108,8 @@ export type Report = {
   margin: number;
   // A two-week playoff round: each week's best lineup, its changes and both totals (the round total adds them up).
   byWeek?: WeekPlan[] | null;
+  // A two-week round: final scores so far, the lead they make, and played weeks still missing a score.
+  round?: { finals: { week: number; mine: number; theirs: number }[]; lead: number; toPlay: number[]; projDiff: number; missing: number[] } | null;
   edges: { slot: Slot; mine: Brief | null; theirs: Brief | null; diff: number; edge: "mine" | "theirs" | "even" }[];
   moves: Moves;
   adds: { position: string; replace: Brief | null; options: (Brief & { gain: number; ownershipPct: number | null })[]; drop?: Drop | null }[];
