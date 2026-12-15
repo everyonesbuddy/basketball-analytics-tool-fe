@@ -187,7 +187,7 @@ function FinalScore({ w, r, leagueId, reload }: { w: WeekPlan; r: Report; league
       await os.put(`/fantasy-leagues/${leagueId}/scores`, clear ? { week: w.week, mine: null, theirs: null } : { week: w.week, mine: Number(mine), theirs: Number(theirs) });
       reload();
     } catch (e) {
-      setErr(errorText(e));
+      setErr(errorText(e, "Couldn't save that score."));
       setBusy(false);
     }
   };
