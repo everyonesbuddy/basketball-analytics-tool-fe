@@ -334,6 +334,7 @@ function ReportView({ r, leagueId, reload }: { r: Report; leagueId: string; relo
                 <span className="os-muted os-small">instead of</span> <Who p={m.sit} /> <span className="os-small os-num">{pts(m.sit.points)}</span>
               </>
             )}
+            {!m.sit && <span className="os-muted os-small"> in your empty {m.at === "DST" ? "D/ST" : m.at || "starting"} slot (on the roster saved here)</span>}
             <span className="os-small"> · +{m.gain.toFixed(1)} to your lineup</span>
           </div>
         ))}
@@ -655,6 +656,7 @@ function MoveList({ moves }: { moves: Moves }) {
               <span className="os-muted os-small">instead of</span> <Who p={m.sit} /> <span className="os-small os-num">{pts(m.sit.points)}</span>
             </>
           )}
+          {!m.sit && <span className="os-muted os-small"> in your empty {m.at === "DST" ? "D/ST" : m.at || "starting"} slot (on the roster saved here)</span>}
           <span className="os-small"> · +{m.gain.toFixed(1)} to your lineup</span>
         </div>
       ))}

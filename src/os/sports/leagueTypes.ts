@@ -71,7 +71,7 @@ export type Side = {
   flags: { kind: string; text: string }[];
 };
 
-export type Moves = { moves: { start: Brief; sit: Brief | null; gain: number; why: string | null }[]; gain: number; best?: number; current?: number; note?: string };
+export type Moves = { moves: { start: Brief; sit: Brief | null; gain: number; why: string | null; at?: string }[]; gain: number; best?: number; current?: number; note?: string };
 
 export type WeekPlan = {
   week: number;
