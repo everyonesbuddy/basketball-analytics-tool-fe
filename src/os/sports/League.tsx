@@ -109,10 +109,12 @@ function Who({ p }: { p: Brief | null }) {
 function MatchupTab({ v, reload, onStandings }: { v: LeagueView; reload: () => void; onStandings: () => void }) {
   const mine = v.league.teams.find((t) => t.mine);
   const [week, setWeek] = useState<number>(v.currentWeek || 1);
-  const saved = v.league.schedule.find((s) => s.week === week)?.teamId || "";
+  // Saved for this week, or for the other week of the same two-week playoff round.
+  const saved = v.league.schedule.find((s) => s.week === week)?.teamId || v.league.schedule.find((s) => roundWeeks(v.league, week).includes(s.week))?.teamId || "";
   const [chosen, setChosen] = useState<Record<number, string>>({});
   const opp = chosen[week] ?? saved;
-  const key = `${week}:${opp}:${v.league.teams.map((t) => t.players.length).join(",")}`;
+  const finalsKey = v.league.schedule.map((s) => `${s.week}=${s.myScore ?? ""}-${s.theirScore ?? ""}`).join(",");
+  const key = `${week}:${opp}:${v.league.teams.map((t) => t.players.length).join(",")}:${finalsKey}`;
   const report = useLoad(() => (mine && opp ? os.get(`/fantasy-leagues/${v.league._id}/matchup`, { params: { week, opp } }).then((r) => r.data.report as Report) : Promise.resolve(null)), key);
   if (!mine) return <Card title="Which team is yours?">Open Rosters, pick your team and choose "This is my team".</Card>;
   const pickOpp = async (teamId: string) => {
@@ -153,12 +155,78 @@ function MatchupTab({ v, reload, onStandings }: { v: LeagueView; reload: () => v
           <button className="os-btn os-btn--small" onClick={onStandings}>Update standings</button>
         </p>
       )}
-      {r && <ReportView key={`${r.week}:${r.weeks.join(",")}`} r={r} />}
+      {r && <ReportView key={`${r.week}:${r.weeks.join(",")}`} r={r} leagueId={v.league._id} reload={reload} />}
     </div>
   );
 }
 
-function ReportView({ r }: { r: Report }) {
+/** The NFL weeks of the matchup that includes `week` (both weeks of a two-week playoff round). */
+function roundWeeks(lg: League, week: number): number[] {
+  const reg = lg.regularSeasonWeeks || 13;
+  if (week <= reg) return [week];
+  let start = reg + 1;
+  for (const len of lg.playoffRounds?.length ? lg.playoffRounds : [1, 1, 1]) {
+    const n = Math.max(1, len || 1);
+    if (week < start + n) return Array.from({ length: n }, (_, i) => start + i);
+    start += n;
+  }
+  return [week];
+}
+
+/** A played week of a two-week round: enter its final score from ESPN (or change it). */
+function FinalScore({ w, r, leagueId, reload }: { w: WeekPlan; r: Report; leagueId: string; reload: () => void }) {
+  const [editing, setEditing] = useState(!w.final);
+  const [mine, setMine] = useState(w.final ? String(w.final.mine) : "");
+  const [theirs, setTheirs] = useState(w.final ? String(w.final.theirs) : "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = async (clear = false) => {
+    setBusy(true);
+    setErr("");
+    try {
+      await os.put(`/fantasy-leagues/${leagueId}/scores`, clear ? { week: w.week, mine: null, theirs: null } : { week: w.week, mine: Number(mine), theirs: Number(theirs) });
+      reload();
+    } catch (e) {
+      setErr(errorText(e, "Couldn't save that score."));
+      setBusy(false);
+    }
+  };
+  if (w.final && !editing) {
+    const lead = w.final.mine - w.final.theirs;
+    return (
+      <div className="os-row" style={{ alignItems: "center", gap: 8 }}>
+        <span className="os-small">
+          <strong>Week {w.week} final:</strong> {r.mine.name} <span className="os-num">{pts(w.final.mine)}</span>, {r.theirs.name} <span className="os-num">{pts(w.final.theirs)}</span>{" "}
+          <span className={lead >= 0 ? "os-tag os-tag--ok" : "os-tag os-tag--warn"}>{lead > 0 ? `Up ${lead.toFixed(1)}` : lead < 0 ? `Down ${Math.abs(lead).toFixed(1)}` : "Tied"}</span>
+        </span>
+        <button className="os-btn os-btn--small" onClick={() => setEditing(true)}>Edit</button>
+      </div>
+    );
+  }
+  const ok = mine.trim() !== "" && theirs.trim() !== "" && Number.isFinite(Number(mine)) && Number.isFinite(Number(theirs));
+  return (
+    <div>
+      <div className="os-row" style={{ alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <strong className="os-small">Week {w.week} final score</strong>
+        <label className="os-small">
+          {r.mine.name}{" "}
+          <input className="os-input" type="number" inputMode="decimal" step="0.01" min={0} value={mine} onChange={(e) => setMine(e.target.value)} style={{ width: 84 }} />
+        </label>
+        <label className="os-small">
+          {r.theirs.name}{" "}
+          <input className="os-input" type="number" inputMode="decimal" step="0.01" min={0} value={theirs} onChange={(e) => setTheirs(e.target.value)} style={{ width: 84 }} />
+        </label>
+        <button className="os-btn os-btn--small" disabled={!ok || busy} onClick={() => save()}>{busy ? "Saving…" : "Save"}</button>
+        {w.final && <button className="os-btn os-btn--small" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>}
+        {w.final && <button className="os-btn os-btn--small" disabled={busy} onClick={() => save(true)}>Clear</button>}
+      </div>
+      {!w.final && <p className="os-small os-muted" style={{ margin: "4px 0 0" }}>From ESPN's matchup page. It replaces week {w.week}'s projection, so week {r.weeks[r.weeks.length - 1]}'s plan starts from the real score.</p>}
+      {err && <ErrorNote text={err} />}
+    </div>
+  );
+}
+
+function ReportView({ r, leagueId, reload }: { r: Report; leagueId: string; reload: () => void }) {
   const fav = r.chance >= 50;
   // A two-week round: pick the week to see its lineup (starts on the week you're in).
   const [wk, setWk] = useState<number>(() => r.byWeek?.find((w) => w.current)?.week ?? r.week);
@@ -185,12 +253,17 @@ function ReportView({ r }: { r: Report }) {
             {r.byWeek.map((w, i) => (
               <span key={w.week}>
                 {i > 0 && " · "}
-                Week {w.week}{w.played ? " (played)" : w.current ? " (this week)" : ""}: <span className="os-num">{pts(w.mine.total)}</span> to <span className="os-num">{pts(w.theirs.total)}</span>
+                Week {w.week}{w.final ? " (final)" : w.played ? " (played, projected)" : w.current ? " (this week)" : ""}: <span className="os-num">{pts(w.final ? w.final.mine : w.mine.total)}</span> to <span className="os-num">{pts(w.final ? w.final.theirs : w.theirs.total)}</span>
               </span>
             ))}
             . The round is both weeks added up, and you set a new lineup each week.
           </p>
         )}
+        {r.byWeek?.filter((w) => w.played || w.final).map((w) => (
+          <div key={`final-${w.week}`} style={{ marginTop: 8 }}>
+            <FinalScore w={w} r={r} leagueId={leagueId} reload={reload} />
+          </div>
+        ))}
         <p className="os-small os-muted">Win chance is rough: it assumes each starter can land about 40% above or below his projection.</p>
       </Card>
 
