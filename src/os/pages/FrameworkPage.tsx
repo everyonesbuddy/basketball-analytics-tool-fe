@@ -73,14 +73,17 @@ export default function FrameworkPage() {
         </Card>
       </div>
       <div className="os-grid3">
-        {(["v1", "v2", "weekend"] as const).map((k) => (
+        {(["v1", "v2", "saturday", "weekend"] as const).map((k) => (
           <Card key={k} title={data.schedules[k].name}>
             <table className="os-table">
               <tbody>
                 {data.schedules[k].blocks.map((b) => (
                   <tr key={b.start}>
                     <td className="os-muted">{clock(b.start)}</td>
-                    <td>{b.goal ? <CategoryTag category={b.goal} /> : null} {b.label}</td>
+                    <td>
+                      {b.goal ? <CategoryTag category={b.goal} /> : null} {b.label}
+                      {b.note && <div className="os-muted os-small">{b.note}</div>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

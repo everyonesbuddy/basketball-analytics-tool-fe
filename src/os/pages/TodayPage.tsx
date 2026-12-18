@@ -68,6 +68,7 @@ export default function TodayPage() {
                   )}
                 </div>
                 {b.goalTitle && <div className="os-muted os-small">{b.label}</div>}
+                {!b.goalTitle && b.note && <div className="os-muted os-small">{b.note}</div>}
               </div>
             </li>
           ))}
