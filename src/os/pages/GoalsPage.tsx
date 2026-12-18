@@ -1,11 +1,10 @@
 import { useState } from "react";
-import os, { errorText } from "../api";
-import { Card, CategoryTag, ErrorNote, Loading, PageHead, Progress } from "../Bits";
+import os from "../api";
+import { Card, CategoryTag, ErrorNote, Loading, PageHead } from "../Bits";
 import GoalForm from "../GoalForm";
-import HowItWorks from "../HowItWorks";
-import QuickLog, { CheckedIn, ExecutionReminder } from "../QuickLog";
+import { WindowEndChoices } from "../GoalBits";
 import { CATEGORY_COLOR, shortDate } from "../format";
-import type { CategoryInfo, Framework, Goal, GoalLog, Today, TodayGoal } from "../types";
+import type { CategoryInfo, Framework, Goal, Today, TodayGoal } from "../types";
 import { useLoad } from "../useLoad";
 
 type Data = { today: Today; framework: Framework; history: Goal[] };
@@ -17,67 +16,28 @@ const load = (): Promise<Data> =>
     history: (g.data.goals as Goal[]).filter((x) => x.status !== "active"),
   }));
 
-function Logs({ goalId, n, onChanged }: { goalId: string; n: number; onChanged: () => void }) {
-  const { data } = useLoad<GoalLog[]>(() => os.get("/logs", { params: { goal: goalId } }).then((r) => r.data.logs), `${goalId}:${n}`);
-  if (!data) return null;
-  if (!data.length) return <p className="os-muted os-small">No check-ins yet.</p>;
-  return (
-    <ul className="os-loglist">
-      {data.slice(0, 8).map((l) => (
-        <li key={l._id}>
-          <span className="os-muted">{shortDate(l.date, true)}</span>{" "}
-          {l.outcome === "cleared" || l.cleared ? "Cleared for the period" : "Moved it forward"}
-          {l.note && <span className="os-muted"> · {l.note}</span>}{" "}
-          <button
-            className="os-link os-small"
-            onClick={async () => {
-              if (!window.confirm("Remove this session?")) return;
-              await os.delete(`/logs/${l._id}`);
-              onChanged();
-            }}
-          >
-            Remove
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
+/** One slot: the goal, its window countdown, its obstacle and pacing tag, and two actions. */
 function GoalCard({ info, row, onChanged }: { info: CategoryInfo; row: TodayGoal; onChanged: () => void }) {
   const [view, setView] = useState<"" | "edit" | "close" | "new">("");
-  const [error, setError] = useState("");
-  const [n, setN] = useState(0);
   const g = row.goal;
   const done = () => {
     setView("");
-    setN((x) => x + 1);
     onChanged();
-  };
-  const close = async (outcome: "completed" | "expand" | "rollover") => {
-    if (!g) return;
-    setError("");
-    try {
-      await os.post(`/goals/${g._id}/close`, { outcome });
-      done();
-    } catch (err) {
-      setError(errorText(err, "Couldn't close it."));
-    }
   };
 
   return (
-    <Card
-      accent={CATEGORY_COLOR[info.key]}
-      title={
-        <span className="os-row">
-          <CategoryTag category={info.key} /> {info.name}
+    <Card accent={CATEGORY_COLOR[info.key]}>
+      <div className="os-row os-goalhead">
+        <CategoryTag category={info.key} />
+        <strong>{info.name}</strong>
+        <span className="os-muted os-small">
+          {row.days} · {info.months}-month window
         </span>
-      }
-      sub={`${info.about} · ${info.months === 1 ? "1-month" : `${info.months}-month`} window`}
-    >
+      </div>
+
       {!g && view !== "new" && (
         <div>
-          <p className="os-muted">No active goal. One goal per category at a time.</p>
+          <p className="os-muted">No active goal.</p>
           <button className="os-btn os-btn--primary" onClick={() => setView("new")}>Set a goal</button>
         </div>
       )}
@@ -90,7 +50,7 @@ function GoalCard({ info, row, onChanged }: { info: CategoryInfo; row: TodayGoal
           onSaved={done}
           onCancel={() => setView("")}
           onDelete={async () => {
-            if (!window.confirm(`Delete "${g.title}" and its sessions? This can't be undone. (To finish it instead, use End window.)`)) return;
+            if (!window.confirm(`Delete "${g.title}"? This can't be undone. (To finish it instead, use Complete window.)`)) return;
             await os.delete(`/goals/${g._id}`);
             done();
           }}
@@ -98,66 +58,27 @@ function GoalCard({ info, row, onChanged }: { info: CategoryInfo; row: TodayGoal
       )}
       {g && view !== "edit" && (
         <>
+          <span className="os-pill">
+            {shortDate(g.windowStart)} to {shortDate(g.windowEnd)} · {row.window?.ended ? "window ended" : `${row.window?.daysLeft} days left`}
+          </span>
           <h3 className="os-goal-title">{g.title}</h3>
-          {g.outcome && <p className="os-small">Done means: {g.outcome}</p>}
-          <dl className="os-facts">
-            <div>
-              <dt>Window</dt>
-              <dd>
-                {shortDate(g.windowStart)} to {shortDate(g.windowEnd)} · {row.window?.ended ? "ended" : `${row.window?.daysLeft} days left`}
-              </dd>
-            </div>
-          </dl>
-          {g.percent >= 100 ? (
-            <p className="os-ok">Cleared for this period.</p>
-          ) : (
-            row.window && <Progress value={((row.window.totalDays - row.window.daysLeft) / row.window.totalDays) * 100} color={CATEGORY_COLOR[info.key]} label={`${row.window.daysLeft} days left in the window`} />
-          )}
+          {row.pointers?.tag ? <span className="os-dna">{row.pointers.tag}</span> : <span className="os-muted os-small">No obstacle or pacing set. Edit to add them.</span>}
           {row.window?.next && <div className="os-note">{row.window.next.text}</div>}
-
-          {view === "" && !row.scheduledToday && !row.loggedToday && <p className="os-small os-muted">Not on today's schedule. Its blocks: {row.days}.</p>}
-          {view === "" && (row.scheduledToday || row.loggedToday) && (row.loggedToday ? (
-            <p className="os-flat"><CheckedIn outcome={row.outcomeToday} logId={row.logIdToday} onUndone={() => { setN((x) => x + 1); onChanged(); }} /></p>
+          {view === "close" ? (
+            <WindowEndChoices goalId={g._id} onDone={done} onCancel={() => setView("")} />
           ) : (
-            <QuickLog
-              goalId={g._id}
-              onSaved={(outcome) => {
-                setN((x) => x + 1);
-                onChanged();
-                // Cleared for the period: go straight to how the window ends.
-                if (outcome === "cleared") setView("close");
-              }}
-            />
-          ))}
-          {view === "close" && (
-            <div className="os-close">
-              <p className="os-small">{g.percent >= 100 ? "Cleared for this period. Mark it complete, or expand the scope to use the rest of the window?" : "How did this window end?"}</p>
-              <div className="os-actions">
-                <button className="os-btn os-btn--primary" onClick={() => close("completed")}>Completed</button>
-                <button className="os-btn" onClick={() => close("expand")} title="Done early: keep going with a wider scope until the window ends">Done early: expand it</button>
-                <button className="os-btn" onClick={() => close("rollover")} title="Not done: roll over one full window">Not done: roll over</button>
-                <button className="os-btn os-btn--ghost" onClick={() => setView("")}>Cancel</button>
-              </div>
-            </div>
-          )}
-          {error && <ErrorNote text={error} />}
-          {view === "" && (
             <div className="os-actions">
-              <button className="os-btn" onClick={() => setView("edit")}>Edit</button>
-              <button className="os-btn" onClick={() => setView("close")}>End window</button>
+              <button className="os-btn" onClick={() => setView("edit")}>Edit / reclassify</button>
+              <button className="os-btn" onClick={() => setView("close")}>Complete window</button>
             </div>
           )}
-          <details className="os-details">
-            <summary>Sessions</summary>
-            <Logs goalId={g._id} n={n} onChanged={() => { setN((x) => x + 1); onChanged(); }} />
-          </details>
         </>
       )}
     </Card>
   );
 }
 
-/** One card per category: its active goal, its obstacle and pacing, window and sessions; set, log, edit, end. */
+/** The 6-slot board: one active goal per category, grouped by pillar. */
 export default function GoalsPage() {
   const { data, error, reload } = useLoad<Data>(load);
   if (error) return <ErrorNote text={error} />;
@@ -167,11 +88,7 @@ export default function GoalsPage() {
 
   return (
     <div className="os-page">
-      <PageHead title="Goals & schedule" sub="Your six goals, one per category, each with its window and today's check-in." />
-      <HowItWorks open />
-      <Card>
-        <ExecutionReminder />
-      </Card>
+      <PageHead title="Active goals" sub="6 categories, 1 active goal each. 2 daily anchors and 4 that alternate every other day." />
       {groups.map((group) => (
         <div key={group} className="os-group">
           <h2 className="os-group__title">{group}</h2>

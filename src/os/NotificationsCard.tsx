@@ -10,8 +10,7 @@ type Device = { _id: string; label: string; endpoint: string; lastOk: string | n
 
 const TYPES: [keyof Settings, string, string][] = [
   ["brief", "Morning brief", "Your first goal block, tonight's dinner, anything due today."],
-  ["blocks", "Goal block starts", "The goal, when each goal block starts. Never for breaks."],
-  ["checkin", "Check-in at block end", "\"Moved it forward / Cleared it\" (buttons on Android). Skipped if you already checked in."],
+  ["blocks", "Goal block starts", "The goal and its pacing pointer, when each goal block starts. Never for breaks."],
   ["review", "Weekly review", "At your weekend slot, and Sunday 6 PM if it's still not done."],
   ["meals", "Meals", "Tonight's planned dinner at 4:30 PM; Sunday 4 PM if next week isn't planned."],
   ["gifts", "Gifting", "Birthdays and anniversaries 7 days, 1 day and on the day; shopping and packing milestones."],

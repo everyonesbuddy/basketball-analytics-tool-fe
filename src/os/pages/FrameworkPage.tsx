@@ -1,11 +1,10 @@
 import os from "../api";
 import { Card, CategoryTag, ErrorNote, Loading, PageHead } from "../Bits";
 import { clock } from "../format";
-import { ExecutionReminder } from "../QuickLog";
 import type { Framework } from "../types";
 import { useLoad } from "../useLoad";
 
-/** The cheat sheet: how to execute, the categories and windows, window ends, the weekly review, the schedules and the quotes. Printable. */
+/** The field manual: the core rule, the causation quick-picker, the pacing boundaries, categories and the schedules. Printable. */
 export default function FrameworkPage() {
   const { data, error } = useLoad<Framework>(() => os.get("/framework").then((r) => r.data));
   if (error) return <ErrorNote text={error} />;
@@ -14,43 +13,57 @@ export default function FrameworkPage() {
   return (
     <div className="os-page">
       <PageHead
-        title="Framework"
-        sub="Your goals, their windows, and the schedule that runs them."
+        title={f.title}
+        sub={f.sub}
         right={
           <button className="os-btn no-print" onClick={() => window.print()}>
             Print
           </button>
         }
       />
-      <Card>
-        <p>{f.intro}</p>
-        <ExecutionReminder />
-        <p className="os-small">{f.dailyWin}</p>
+      <Card title="The core rule">
+        <p className="os-sequence">{f.sequence.join(" → ")}</p>
+        <p>{f.coreRule}</p>
       </Card>
-      <div className="os-grid2">
-        <Card title="Categories and windows">
-          <ul className="os-list">
-            {data.categories.map((c) => (
-              <li key={c.key}>
-                <CategoryTag category={c.key} /> {c.name} · {c.months} month{c.months > 1 ? "s" : ""}
-                <div className="os-small os-muted">{c.about}</div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card title="When a window ends">
-          <dl className="os-facts">
-            {f.windowEnd.map((w) => (
-              <div key={w.when}>
-                <dt>{w.when}</dt>
-                <dd>{w.then}</dd>
-              </div>
-            ))}
-          </dl>
-          <h3 className="os-h3">Sunday weekly review</h3>
-          <ol>{f.weeklyReview.map((x) => <li key={x}>{x}</li>)}</ol>
-        </Card>
-      </div>
+
+      <Card title="Causation quick-picker">
+        <dl className="os-facts">
+          {f.quickPicker.map((q) => (
+            <div key={q.name}>
+              <dt>{q.name}</dt>
+              <dd>
+                <strong>{q.path}:</strong> {q.text}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
+      <Card title="The 4 pacing boundaries" sub={f.pacingNote}>
+        <dl className="os-facts">
+          {f.pacing.map((p) => (
+            <div key={p.name}>
+              <dt>
+                {p.name}
+                <div className="os-muted">{p.when}</div>
+              </dt>
+              <dd>{p.text}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
+      <Card title="Categories and windows">
+        <ul className="os-list">
+          {data.categories.map((c) => (
+            <li key={c.key}>
+              <CategoryTag category={c.key} /> {c.name} · {c.months} month{c.months > 1 ? "s" : ""}
+              <div className="os-small os-muted">{c.about}</div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
       <div className="os-grid2">
         {(["v1", "v2", "saturday", "weekend"] as const).map((k) => (
           <Card key={k} title={data.schedules[k].name}>
@@ -60,7 +73,7 @@ export default function FrameworkPage() {
                   <tr key={b.start}>
                     <td className="os-muted">{clock(b.start)}</td>
                     <td>
-                      {b.goal ? <CategoryTag category={b.goal} /> : null} {b.label}
+                      {b.goal ? <CategoryTag category={b.goal} /> : null} {b.goal ? <strong>{b.label}</strong> : b.label}
                       {b.note && <div className="os-muted os-small">{b.note}</div>}
                     </td>
                   </tr>
@@ -70,9 +83,6 @@ export default function FrameworkPage() {
           </Card>
         ))}
       </div>
-      {data.quotes.map((q) => (
-        <blockquote key={q} className="os-quote">{q}</blockquote>
-      ))}
     </div>
   );
 }

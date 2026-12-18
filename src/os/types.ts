@@ -10,11 +10,31 @@ export interface Goal {
   status: "active" | "completed" | "rolled" | "archived";
   windowStart: string;
   windowEnd: string;
-  obstacle: { text: string; kind: "single" | "tiered"; bounded: boolean | null; parallel: boolean | null };
+  obstacle: {
+    text: string;
+    kind: "single" | "tiered";
+    bounded: boolean | null;
+    parallel: boolean | null;
+    structure?: "single" | "multiple" | null;
+    nature?: "animate" | "inanimate" | null;
+    timeToResult?: "short" | "medium" | "long" | "live" | null;
+    hasTool?: boolean | null;
+  };
   percent: number;
   notes: string;
   completedAt?: string | null;
 }
+
+/** A goal's execution pointers, from its toggles. */
+export interface Pointers {
+  target: string;
+  causation: string;
+  pacing: string | null;
+  tool: string | null;
+  tag: string | null;
+}
+
+export type ReviewStatus = "on-track" | "stalled" | "cleared";
 
 export interface GoalLog {
   _id: string;
@@ -47,6 +67,8 @@ export interface Block {
   category: Category | null;
   goalId: string | null;
   goalTitle: string | null;
+  pointers: Pointers | null;
+  daysLeft: number | null;
   mode: Mode | null;
   modeName: string | null;
   reason: string | null;
@@ -84,6 +106,7 @@ export interface TodayGoal {
   scheduledToday: boolean;
   /** "Every weekday", "Mon, Wed, Fri" or "Tue, Thu". */
   days: string;
+  pointers: Pointers | null;
   goal: Goal | null;
   mode: Mode | null;
   modeName: string | null;
@@ -145,10 +168,13 @@ export interface Framework {
   schedules: Record<"v1" | "v2" | "saturday" | "weekend", { name: string; blocks: ScheduleBlock[] }>;
   modes: Record<Mode, ModeInfo>;
   framework: {
-    intro: string;
-    dailyWin: string;
-    windowEnd: { when: string; then: string }[];
-    weeklyReview: string[];
+    title: string;
+    sub: string;
+    sequence: string[];
+    coreRule: string;
+    quickPicker: { name: string; path: string; text: string }[];
+    pacingNote: string;
+    pacing: { name: string; when: string; text: string }[];
   };
   quotes: string[];
 }
@@ -160,6 +186,8 @@ export interface ReviewGoal {
   mode: Mode;
   modeName: string;
   reason: string;
+  days: string;
+  pointers: Pointers | null;
   sessions: number;
   daysWorked: number;
   cleared: boolean;

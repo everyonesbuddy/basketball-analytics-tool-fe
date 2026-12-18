@@ -1,15 +1,24 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import os from "../api";
-import { Card, CategoryTag, ErrorNote, Loading, PageHead, Progress } from "../Bits";
-import HowItWorks from "../HowItWorks";
+import { Card, CategoryTag, ErrorNote, Loading, PageHead } from "../Bits";
+import { PointerList } from "../GoalBits";
 import NowCard from "../NowCard";
-import QuickLog, { CheckedIn } from "../QuickLog";
 import { CATEGORY_COLOR, clock, shortDate } from "../format";
 import type { Today } from "../types";
 import { useLoad } from "../useLoad";
 
 const LONG_DAY: Record<string, string> = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
+
+const SIGNATURE =
+  "Fear not… there is always a way, always an action to get your goal. If you execute the wrong action, you will be stopped, but now you know what the right action is not. Act now, act again. You're always one right move within the right range of time from a hit, and a hit from a hot streak. Don't miss your move. Don't miss your time. But if you do, go again. Keep moving. Never give up.";
+
+/** "45 min", "3.5 hrs" */
+const minutesText = (start: string, end: string) => {
+  const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const d = m(end) - m(start);
+  return d % 30 !== 0 || d < 60 ? `${d} min` : `${d / 60} hr${d === 60 ? "" : "s"}`;
+};
 
 const ATTENTION_LABEL: Record<string, string> = {
   missing: "Set a goal",
@@ -25,6 +34,7 @@ const ATTENTION_LABEL: Record<string, string> = {
 /** Today: what to do now (or what's next and when), what needs a decision, and the full day. */
 export default function TodayPage() {
   const { data, error, reload } = useLoad<Today>(() => os.get("/today").then((r) => r.data));
+  const [open, setOpen] = useState<string | null>(null);
   // Keep "now" current while the page stays open.
   useEffect(() => {
     const t = window.setInterval(reload, 60000);
@@ -33,11 +43,11 @@ export default function TodayPage() {
 
   if (error) return <ErrorNote text={error} />;
   if (!data) return <Loading />;
+  const goalBlocks = new Set(data.blocks.filter((b) => b.category).map((b) => b.category)).size;
   const attention = data.attention.filter((a) => !(a.kind === "review" && data.focus.state === "review"));
   return (
     <div className="os-page">
-      <PageHead title={shortDate(data.date, true)} sub={`${data.scheduleName} schedule`} />
-      <HowItWorks />
+      <PageHead title={shortDate(data.date, true)} sub={`${data.scheduleName} schedule · ${goalBlocks === 0 ? "no goal blocks" : `${goalBlocks} goal block${goalBlocks === 1 ? "" : "s"}`}`} />
       <NowCard focus={data.focus} onChanged={reload} />
 
       {attention.length > 0 && (
@@ -54,58 +64,42 @@ export default function TodayPage() {
       )}
 
       <Card title={`Today's schedule (${LONG_DAY[data.weekday] || data.weekday}, ${shortDate(data.date)})`}>
-        <ol className="os-timeline">
-          {data.blocks.map((b) => (
-            <li key={b.start} className={`${b.now ? "now" : ""} ${b.past ? "past" : ""} ${b.category ? "goal" : ""}`}>
-              <span className="os-timeline__time">{clock(b.start)}</span>
-              <div className="os-timeline__body">
-                <div className="os-row">
-                  {b.category && <CategoryTag category={b.category} />}
-                  <strong>{b.goalTitle || b.label}</strong>
-                  {b.loggedToday && <CheckedIn outcome={b.outcomeToday} logId={b.logIdToday} onUndone={reload} />}
-                  {b.goalId && !b.loggedToday && (b.past || b.now) && !(b.now && data.focus.state === "goal") && (
-                    <QuickLog goalId={b.goalId} block={b.start} links onSaved={reload} />
-                  )}
-                </div>
-                {b.goalTitle && <div className="os-muted os-small">{b.label}</div>}
-                {!b.goalTitle && b.note && <div className="os-muted os-small">{b.note}</div>}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </Card>
-
-      <Card title="Today's goals">
-        {!data.goals.some((g) => g.scheduledToday) && <p className="os-muted">No goal blocks today.</p>}
-        <div className="os-goalgrid">
-          {data.goals.filter((g) => g.scheduledToday).map((g) => (
-            <div key={g.category} className="os-mini" style={{ borderTopColor: CATEGORY_COLOR[g.category] }}>
-              <div className="os-row">
-                <CategoryTag category={g.category} />
-              </div>
-              <strong>{g.goal?.title || <span className="os-muted">No goal set</span>}</strong>
-              {g.goal && g.window && (
-                <Progress
-                  value={g.goal.percent >= 100 ? 100 : ((g.window.totalDays - g.window.daysLeft) / g.window.totalDays) * 100}
-                  color={CATEGORY_COLOR[g.category]}
-                  label={g.goal.percent >= 100 ? "Cleared" : `${g.window.daysLeft} days left`}
-                />
-              )}
+        {data.blocks.map((b) =>
+          b.category ? (
+            <div key={b.start}>
+              <button
+                type="button"
+                className={`os-blockcard ${b.now ? "now" : ""} ${b.past ? "past" : ""}`}
+                style={{ borderLeftColor: CATEGORY_COLOR[b.category] }}
+                onClick={() => setOpen(open === b.start ? null : b.start)}
+                aria-expanded={open === b.start}
+              >
+                <span className="os-timeline__time">{clock(b.start)}</span>
+                <span>
+                  <span className="os-row">
+                    <CategoryTag category={b.category} />
+                    <strong>{b.goalTitle || `${b.label}: no goal set`}</strong>
+                  </span>
+                  <span className="os-muted os-small">
+                    {b.label} · {minutesText(b.start, b.end)}
+                  </span>
+                </span>
+              </button>
+              {open === b.start && <div className="os-blockpointers">{b.pointers ? <PointerList p={b.pointers} /> : <p className="os-small os-muted"><Link to="/goals">Set a {b.category} goal</Link></p>}</div>}
             </div>
-          ))}
-        </div>
-        {data.goals.some((g) => !g.scheduledToday && g.goal) && (
-          <p className="os-small os-muted">
-            Not today:{" "}
-            {data.goals
-              .filter((g) => !g.scheduledToday && g.goal)
-              .map((g) => `${g.category} (${g.days})`)
-              .join(", ")}
-          </p>
+          ) : (
+            <div key={b.start} className={`os-divider ${b.past ? "past" : ""}`}>
+              <span>{clock(b.start)}</span>
+              <span>
+                {b.label}
+                {b.note ? ` · ${b.note}` : ""}
+              </span>
+            </div>
+          ),
         )}
       </Card>
 
-      <blockquote className="os-quote">{data.quote}</blockquote>
+      <blockquote className="os-quote">{SIGNATURE}</blockquote>
     </div>
   );
 }
