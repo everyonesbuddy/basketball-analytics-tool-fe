@@ -3,7 +3,7 @@ import os, { errorText } from "../api";
 import { Card, CategoryTag, ErrorNote, Loading, PageHead, Progress } from "../Bits";
 import GoalForm from "../GoalForm";
 import HowItWorks from "../HowItWorks";
-import QuickLog, { CheckedIn } from "../QuickLog";
+import QuickLog, { CheckedIn, ExecutionReminder } from "../QuickLog";
 import { CATEGORY_COLOR, shortDate } from "../format";
 import type { CategoryInfo, Framework, Goal, GoalLog, Today, TodayGoal } from "../types";
 import { useLoad } from "../useLoad";
@@ -107,14 +107,7 @@ function GoalCard({ info, row, onChanged }: { info: CategoryInfo; row: TodayGoal
                 {shortDate(g.windowStart)} to {shortDate(g.windowEnd)} · {row.window?.ended ? "ended" : `${row.window?.daysLeft} days left`}
               </dd>
             </div>
-            {g.obstacle.text && (
-              <div>
-                <dt>Obstacle</dt>
-                <dd>{g.obstacle.text}</dd>
-              </div>
-            )}
           </dl>
-          {row.reason && <p className="os-reminder">{row.reason === "Move it forward." ? "Set single or multiple and the time to result (Edit) to get a daily reminder." : `Today: ${row.reason}`}</p>}
           {g.percent >= 100 ? (
             <p className="os-ok">Cleared for this period.</p>
           ) : (
@@ -175,6 +168,9 @@ export default function GoalsPage() {
     <div className="os-page">
       <PageHead title="Goals & schedule" sub="Your six goals, one per category, each with its window and today's check-in." />
       <HowItWorks open />
+      <Card>
+        <ExecutionReminder />
+      </Card>
       {groups.map((group) => (
         <div key={group} className="os-group">
           <h2 className="os-group__title">{group}</h2>

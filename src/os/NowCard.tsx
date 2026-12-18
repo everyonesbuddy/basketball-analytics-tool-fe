@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { CategoryTag } from "./Bits";
-import QuickLog, { CheckedIn } from "./QuickLog";
+import QuickLog, { CheckedIn, ExecutionReminder } from "./QuickLog";
 import { CATEGORY_COLOR, clock } from "./format";
 import type { Focus } from "./types";
 import { whenText } from "./when";
@@ -40,7 +40,7 @@ export default function NowCard({ focus, onChanged }: { focus: Focus; onChanged:
                 <CheckedIn outcome={b.outcomeToday} logId={b.logIdToday} onUndone={onChanged} />
               ) : (
                 <>
-                  {b.reason && <p className="os-reminder">Today: {b.reason}</p>}
+                  <ExecutionReminder />
                   <QuickLog goalId={b.goalId} block={b.start} onSaved={onChanged} />
                 </>
               )}

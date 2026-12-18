@@ -72,3 +72,26 @@ export default function QuickLog({ goalId, block, date, onSaved, links = false }
     </div>
   );
 }
+
+/** How to execute a goal block. The same for every goal: you decide which line fits today. */
+export function ExecutionReminder() {
+  const rows: [string, string][] = [
+    ["Several obstacles, minutes or hours each", "go after as many as you can, one after another. Count them."],
+    ["One obstacle, 1 to 2 weeks", "go after 1. Stay locked on it, block after block, until it clears."],
+    ["One heavy obstacle, 1 to 6 months", "go after 1. Keep steady pressure; showing up is the win."],
+    ["Live event", "take them one after another until the clock runs out."],
+    ["Missing a tool", "today's block goes to getting it."],
+  ];
+  return (
+    <div className="os-modehints">
+      <span className="os-kicker">How to execute this block</span>
+      <ul>
+        {rows.map(([q, a]) => (
+          <li key={q}>
+            {q}: <span>{a}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

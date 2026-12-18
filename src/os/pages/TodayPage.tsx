@@ -67,7 +67,7 @@ export default function TodayPage() {
                     <QuickLog goalId={b.goalId} block={b.start} links onSaved={reload} />
                   )}
                 </div>
-                {b.goalTitle && <div className="os-muted os-small">{b.label}{b.reason && b.reason !== "Move it forward." ? ` · ${b.reason}` : ""}</div>}
+                {b.goalTitle && <div className="os-muted os-small">{b.label}</div>}
                 {!b.goalTitle && b.note && <div className="os-muted os-small">{b.note}</div>}
               </div>
             </li>
