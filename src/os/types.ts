@@ -80,6 +80,10 @@ export interface Focus {
 export interface TodayGoal {
   category: Category;
   categoryName: string;
+  /** Goals alternate: true when this category has a block on today's schedule. */
+  scheduledToday: boolean;
+  /** "Every weekday", "Mon, Wed, Fri" or "Tue, Thu". */
+  days: string;
   goal: Goal | null;
   mode: Mode | null;
   modeName: string | null;
