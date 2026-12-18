@@ -16,7 +16,7 @@ export default function HowItWorks({ open = false }: { open?: boolean }) {
         <strong>Goal blocks every weekday, 6:30 AM to 11:30 PM:</strong> Physical 1 and Professional/Financial 1 are daily anchors, every weekday. The other four alternate: Professional/Financial 2 and Personal/Creative 1 on Monday, Wednesday and Friday; Physical 2 and Personal/Creative 2 on Tuesday and Thursday. Saturday is free. Sunday has a 30-minute weekly review at 2:00 PM.
       </p>
       <p>
-        <strong>In each block:</strong> work on the goal. At the end, tap <em>Moved it forward today</em> or <em>Cleared the goal for this period</em>. That's the only check-in. The weekly review looks at where each goal stands.
+        <strong>In each block:</strong> apply your chosen cause to the active obstacle, paced by the goal's boundary (set when you classify its obstacle). At the end, tap <em>Moved it forward today</em> or <em>Cleared the goal for this period</em>. That's the only check-in. The weekly review looks at where each goal stands.
       </p>
       <p className="os-small os-muted">
         Full framework and the schedules: <Link to="/framework">Framework</Link>.

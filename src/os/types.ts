@@ -1,5 +1,66 @@
 export type Category = "P1" | "P2" | "PF1" | "PF2" | "PC1" | "PC2";
-export type Mode = "m1" | "m2single" | "m2tiered";
+/** The pacing boundary (older saved reviews may still carry m1 / m2single / m2tiered). */
+export type Mode = "b1" | "b2" | "b3" | "b4";
+export type Structure = "single" | "multiple";
+export type Form = "rigid" | "articulated" | "network";
+export type Arrangement = "series" | "distributed" | "recurring-time" | "recurring-place" | "recurring-both";
+export type Nature = "animate" | "inanimate";
+export type Situation = "zero-sum" | "non-zero-sum" | "mixed";
+export type TimeToResult = "short" | "medium" | "long" | "live";
+
+export interface Obstacle {
+  text: string;
+  kind: "single" | "tiered";
+  bounded: boolean | null;
+  parallel: boolean | null;
+  structure?: Structure | null;
+  form?: Form | null;
+  arrangement?: Arrangement | null;
+  nature?: Nature | null;
+  situation?: Situation | null;
+  internal?: boolean;
+  hasTool?: boolean | null;
+  timeToResult?: TimeToResult | null;
+  pacing?: Mode | null;
+  permutation?: number | null;
+}
+
+export interface PacingInfo {
+  name: string;
+  short: string;
+  time: string;
+  what: string;
+  execution: string;
+  expectation: string;
+}
+
+export interface Profile {
+  probability: string;
+  risk: string;
+  time: string;
+  cost: string;
+}
+
+export interface Permutation {
+  n: number;
+  name: string;
+  tag: string;
+  profile: Profile;
+  what: string;
+  advice: string;
+}
+
+/** How to run a goal's blocks, from its obstacle. */
+export interface Advice {
+  label: string | null;
+  subGoal: { kind: "prerequisite" | "incremental"; text: string } | null;
+  pacing: (PacingInfo & { key: Mode }) | null;
+  rule: { key: string; title: string; core: string; tip: string } | null;
+  permutations: { n: number; name: string; tag: string; profile: Profile }[];
+  chosen: { n: number; name: string } | null;
+  timing: string | null;
+  classified: boolean;
+}
 export type Outcome = "progress" | "cleared";
 
 export interface Goal {
@@ -10,7 +71,7 @@ export interface Goal {
   status: "active" | "completed" | "rolled" | "archived";
   windowStart: string;
   windowEnd: string;
-  obstacle: { text: string; kind: "single" | "tiered"; bounded: boolean | null; parallel: boolean | null };
+  obstacle: Obstacle;
   percent: number;
   notes: string;
   completedAt?: string | null;
@@ -84,6 +145,7 @@ export interface TodayGoal {
   mode: Mode | null;
   modeName: string | null;
   reason: string | null;
+  advice: Advice | null;
   window: WindowStatus | null;
   loggedToday: boolean;
   outcomeToday: Outcome | null;
@@ -140,14 +202,37 @@ export interface Framework {
   categories: CategoryInfo[];
   schedules: Record<"v1" | "v2" | "saturday" | "weekend", { name: string; blocks: ScheduleBlock[] }>;
   modes: Record<Mode, ModeInfo>;
+  pacing: Record<Mode, PacingInfo>;
+  permutations: Permutation[];
   framework: {
     intro: string;
+    sequence: string[];
     terms: { term: string; text: string }[];
-    goalStandard: string[];
-    classify: string[];
+    obstacles: {
+      note: string;
+      single: { about: string; forms: { key: Form; name: string; text: string; examples: string }[] };
+      multiple: { about: string; arrangements: { key: Arrangement; name: string; text: string; examples: string; subGoal: string }[]; subGoals: string };
+      animate: { about: string; situations: { key: Situation; name: string; text: string; examples: string }[] };
+      inanimate: string;
+      internal: string;
+      naming: string;
+    };
+    stimulus: {
+      definition: string;
+      single: string;
+      multiple: string;
+      countNote: string;
+      origin: { name: string; text: string }[];
+      channels: { name: string; text: string }[];
+      functions: { name: string; text: string }[];
+      feigned: string;
+    };
+    causation: { principle: string; clauses: string[]; timing: string; preference: string };
+    rules: { key: string; title: string; examples: string; core: string; best: number[]; tip: string }[];
+    setup: string[];
+    dailyWin: string;
     windowEnd: { when: string; then: string }[];
-    focus: string;
-    principles: string[];
+    weeklyReview: string[];
   };
   quotes: string[];
 }
@@ -159,6 +244,7 @@ export interface ReviewGoal {
   mode: Mode;
   modeName: string;
   reason: string;
+  advice?: Advice | null;
   sessions: number;
   daysWorked: number;
   cleared: boolean;
