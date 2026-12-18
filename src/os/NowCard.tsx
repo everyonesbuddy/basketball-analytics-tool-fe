@@ -1,16 +1,20 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { CategoryTag } from "./Bits";
-import QuickLog, { CheckedIn, ExecutionReminder } from "./QuickLog";
+import { PointerList, WindowEndChoices } from "./GoalBits";
 import { CATEGORY_COLOR, clock } from "./format";
 import type { Focus } from "./types";
 import { whenText } from "./when";
 
 /**
- * The one thing to know: what to work on now, or that
- * nothing's on and what's next and when. The check-in is one tap.
+ * The one thing to know: the goal block you're in, its window, and its
+ * execution pointers; or that nothing's on and what's next and when. The only
+ * action is "Goal cleared", for when the whole goal is done.
  */
 export default function NowCard({ focus, onChanged }: { focus: Focus; onChanged: () => void }) {
   const b = focus.block;
+  const navigate = useNavigate();
+  const [clearing, setClearing] = useState(false);
   const n = focus.next;
   const isGoal = focus.state === "goal" && b;
   const accent = isGoal && b.category ? CATEGORY_COLOR[b.category] : focus.state === "review" ? "#7c3aed" : "#94a3b8";
@@ -36,13 +40,14 @@ export default function NowCard({ focus, onChanged }: { focus: Focus; onChanged:
           </div>
           {b.goalId ? (
             <>
-              {b.loggedToday ? (
-                <CheckedIn outcome={b.outcomeToday} logId={b.logIdToday} onUndone={onChanged} />
+              {b.daysLeft !== null && <span className="os-pill">{b.label} · {b.daysLeft} days left</span>}
+              {b.pointers && <PointerList p={b.pointers} />}
+              {clearing ? (
+                <WindowEndChoices goalId={b.goalId} onDone={(o) => (o === "completed" ? navigate("/goals") : onChanged())} onCancel={() => setClearing(false)} />
               ) : (
-                <>
-                  <ExecutionReminder />
-                  <QuickLog goalId={b.goalId} block={b.start} onSaved={onChanged} />
-                </>
+                <p className="os-flat">
+                  <button className="os-btn" onClick={() => setClearing(true)}>Goal cleared</button>
+                </p>
               )}
             </>
           ) : (

@@ -4,10 +4,37 @@ import os, { errorText } from "./api";
 import { todayIso } from "./format";
 import type { Category, CategoryInfo, Goal } from "./types";
 
-/** Set or edit a goal: the goal and its window (from the category), and optionally what "done" looks like. */
+type Structure = "single" | "multiple";
+type Nature = "inanimate" | "animate";
+type Time = "short" | "medium" | "long" | "live";
+
+/** A row of tap-toggles; tapping the selected one clears it. */
+function Toggles<T extends string>({ label, value, onChange, options }: { label: string; value: T | null; onChange: (v: T | null) => void; options: [T, string, string?][] }) {
+  return (
+    <div className="os-field" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div className="os-toggles">
+        {options.map(([v, text, hint]) => (
+          <button key={v} type="button" aria-pressed={value === v} title={hint} onClick={() => onChange(value === v ? null : v)}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Set, edit or reclassify a goal: the outcome, then three quick toggles and a
+ * tool check. They set the pointers shown in this goal's blocks on Today.
+ */
 export default function GoalForm({ category, info, goal, onSaved, onCancel, onDelete }: { category: Category; info?: CategoryInfo; goal?: Goal | null; onSaved: () => void; onCancel: () => void; onDelete?: () => void }) {
+  const o = goal?.obstacle;
   const [title, setTitle] = useState(goal?.title || "");
-  const [outcome, setOutcome] = useState(goal?.outcome || "");
+  const [structure, setStructure] = useState<Structure | null>(o?.structure || null);
+  const [nature, setNature] = useState<Nature | null>(o?.nature || null);
+  const [time, setTime] = useState<Time | null>(o?.timeToResult || null);
+  const [toolMissing, setToolMissing] = useState(o?.hasTool === false);
   const [start, setStart] = useState(goal?.windowStart || todayIso());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -18,7 +45,7 @@ export default function GoalForm({ category, info, goal, onSaved, onCancel, onDe
     setError("");
     const body = {
       title,
-      outcome,
+      obstacle: { ...(o || { text: "", kind: "single", bounded: null, parallel: null }), structure, nature, timeToResult: time, hasTool: !toolMissing },
       ...(goal ? {} : { category, windowStart: start }),
     };
     try {
@@ -35,8 +62,8 @@ export default function GoalForm({ category, info, goal, onSaved, onCancel, onDe
   return (
     <form className="os-form" onSubmit={submit}>
       <label>
-        Goal
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Get a six pack and improve strength" required maxLength={200} autoFocus />
+        Goal: the complete, specific outcome
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Close 5 to 10 facilities for WiserShifts" required maxLength={200} autoFocus />
       </label>
       {!goal && info && (
         <p className="os-small os-muted os-flat">
@@ -44,10 +71,44 @@ export default function GoalForm({ category, info, goal, onSaved, onCancel, onDe
           <input type="date" className="os-inline-date" value={start} onChange={(e) => setStart(e.target.value)} aria-label="Window starts" />
         </p>
       )}
-      <label>
-        What "done" looks like <span className="os-muted">(optional)</span>
-        <input value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="e.g. Visible abs and +20 lb on my main lifts" />
-      </label>
+      <Toggles<Structure>
+        label="Obstacle structure"
+        value={structure}
+        onChange={setStructure}
+        options={[
+          ["single", "1 single obstacle", "One coupled target standing in the way"],
+          ["multiple", "Multiple obstacles", "Breaks into prerequisite or incremental sub-goals"],
+        ]}
+      />
+      <Toggles<Nature>
+        label="Target nature"
+        value={nature}
+        onChange={setNature}
+        options={[
+          ["inanimate", "Inanimate", "A physical or technical system: no anticipation"],
+          ["animate", "Animate", "A person, team or your own habit: use a setup and unpredictable start times"],
+        ]}
+      />
+      <Toggles<Time>
+        label="Longest time to result per obstacle"
+        value={time}
+        onChange={setTime}
+        options={[
+          ["short", "Minutes / hours"],
+          ["medium", "1 to 2 weeks"],
+          ["long", "1 to 6 months"],
+          ["live", "Live event"],
+        ]}
+      />
+      <Toggles<"ready" | "missing">
+        label="Tool check"
+        value={toolMissing ? "missing" : "ready"}
+        onChange={(v) => setToolMissing(v === "missing")}
+        options={[
+          ["ready", "Tool ready"],
+          ["missing", "Missing tool", "Blocks go to getting the tool first"],
+        ]}
+      />
       {error && <div className="os-error">{error}</div>}
       <div className="os-actions">
         <button type="submit" className="os-btn os-btn--primary" disabled={saving}>{goal ? "Save" : "Set goal"}</button>
