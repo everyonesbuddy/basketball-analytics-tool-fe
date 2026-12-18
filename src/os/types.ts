@@ -18,7 +18,6 @@ export interface Goal {
     structure?: "single" | "multiple" | null;
     nature?: "animate" | "inanimate" | null;
     timeToResult?: "short" | "medium" | "long" | "live" | null;
-    hasTool?: boolean | null;
   };
   percent: number;
   notes: string;
@@ -30,7 +29,6 @@ export interface Pointers {
   target: string;
   causation: string;
   pacing: string | null;
-  tool: string | null;
   tag: string | null;
 }
 

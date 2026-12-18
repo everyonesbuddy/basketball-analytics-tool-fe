@@ -3,10 +3,9 @@ import os, { errorText } from "./api";
 import { ErrorNote } from "./Bits";
 import type { Pointers } from "./types";
 
-/** The goal's execution pointers: target, causation check, pacing rule, and the tool line when one is missing. */
+/** The goal's execution pointers: target, causation check and pacing rule. */
 export function PointerList({ p }: { p: Pointers }) {
   const rows: [string, string][] = [
-    ...(p.tool ? ([["Tool", p.tool]] as [string, string][]) : []),
     ["Target", p.target],
     ["Causation check", p.causation],
     ...(p.pacing ? ([["Pacing", p.pacing]] as [string, string][]) : []),

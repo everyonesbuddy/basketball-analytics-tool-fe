@@ -25,8 +25,8 @@ function Toggles<T extends string>({ label, value, onChange, options }: { label:
 }
 
 /**
- * Set, edit or reclassify a goal: the outcome, then three quick toggles and a
- * tool check. They set the pointers shown in this goal's blocks on Today.
+ * Set, edit or reclassify a goal: the outcome, then three quick toggles. They
+ * set the pointers shown in this goal's blocks on Today.
  */
 export default function GoalForm({ category, info, goal, onSaved, onCancel, onDelete }: { category: Category; info?: CategoryInfo; goal?: Goal | null; onSaved: () => void; onCancel: () => void; onDelete?: () => void }) {
   const o = goal?.obstacle;
@@ -34,7 +34,6 @@ export default function GoalForm({ category, info, goal, onSaved, onCancel, onDe
   const [structure, setStructure] = useState<Structure | null>(o?.structure || null);
   const [nature, setNature] = useState<Nature | null>(o?.nature || null);
   const [time, setTime] = useState<Time | null>(o?.timeToResult || null);
-  const [toolMissing, setToolMissing] = useState(o?.hasTool === false);
   const [start, setStart] = useState(goal?.windowStart || todayIso());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -45,7 +44,7 @@ export default function GoalForm({ category, info, goal, onSaved, onCancel, onDe
     setError("");
     const body = {
       title,
-      obstacle: { ...(o || { text: "", kind: "single", bounded: null, parallel: null }), structure, nature, timeToResult: time, hasTool: !toolMissing },
+      obstacle: { text: o?.text || "", kind: o?.kind || "single", bounded: o?.bounded ?? null, parallel: o?.parallel ?? null, structure, nature, timeToResult: time },
       ...(goal ? {} : { category, windowStart: start }),
     };
     try {
@@ -98,15 +97,6 @@ export default function GoalForm({ category, info, goal, onSaved, onCancel, onDe
           ["medium", "1 to 2 weeks"],
           ["long", "1 to 6 months"],
           ["live", "Live event"],
-        ]}
-      />
-      <Toggles<"ready" | "missing">
-        label="Tool check"
-        value={toolMissing ? "missing" : "ready"}
-        onChange={(v) => setToolMissing(v === "missing")}
-        options={[
-          ["ready", "Tool ready"],
-          ["missing", "Missing tool", "Blocks go to getting the tool first"],
         ]}
       />
       {error && <div className="os-error">{error}</div>}
