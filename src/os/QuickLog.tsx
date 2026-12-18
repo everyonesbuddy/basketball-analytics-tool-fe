@@ -31,27 +31,6 @@ export function CheckedIn({ outcome, logId, onUndone }: { outcome: Outcome | nul
   );
 }
 
-/** How to attack a goal today, depending on where you feel you are with it (the framework's modes). Your call, so none is marked. */
-export function ModeReminders() {
-  const rows: [string, string][] = [
-    ["Missing a tool or resource?", "Today's work is getting it (Mode 1)."],
-    ["Have what you need?", "Attack the obstacle and clear it (Mode 2)."],
-    ["Too big for one go?", "Clear a % of it today; that's a real win (Mode 2)."],
-  ];
-  return (
-    <div className="os-modehints">
-      <span className="os-kicker">How to attack it today</span>
-      <ul>
-        {rows.map(([q, a]) => (
-          <li key={q}>
-            {q} <span>{a}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /**
  * The daily check-in: two buttons, moved it forward today or cleared the
  * goal for this period. `links`: the same two as small links (the timeline).
@@ -90,6 +69,29 @@ export default function QuickLog({ goalId, block, date, onSaved, links = false }
         <button className="os-btn" disabled={busy} onClick={() => send("cleared")}>Cleared the goal for this period</button>
       </div>
       {error && <div className="os-error">{error}</div>}
+    </div>
+  );
+}
+
+/** How to execute a goal block. The same for every goal: you decide which line fits today. */
+export function ExecutionReminder() {
+  const rows: [string, string][] = [
+    ["Several obstacles, minutes or hours each", "go after as many as you can, one after another. Count them."],
+    ["One obstacle, 1 to 2 weeks", "go after 1. Stay locked on it, block after block, until it clears."],
+    ["One heavy obstacle, 1 to 6 months", "go after 1. Keep steady pressure; showing up is the win."],
+    ["Live event", "take them one after another until the clock runs out."],
+    ["Missing a tool", "today's block goes to getting it."],
+  ];
+  return (
+    <div className="os-modehints">
+      <span className="os-kicker">How to execute this block</span>
+      <ul>
+        {rows.map(([q, a]) => (
+          <li key={q}>
+            {q}: <span>{a}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

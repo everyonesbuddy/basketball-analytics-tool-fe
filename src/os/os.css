@@ -443,8 +443,8 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-bass-hero__kicker { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #1d4ed8; }
 .os-bass-hero h2 { margin: 0; font-size: 1.5rem; font-weight: 750; letter-spacing: -0.01em; }
 .os-bass-hero p { margin: 0; color: #334155; }
-.os-progress { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 6px; }
-.os-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2563eb, #22c55e); }
+.os-bass-progress { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 6px; }
+.os-bass-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2563eb, #22c55e); }
 .os-bass-streak { display: grid; gap: 4px; align-content: center; justify-items: start; }
 .os-bass-streak__n { display: inline-flex; align-items: center; gap: 6px; font-size: 2.4rem; font-weight: 800; line-height: 1; color: #ea580c; }
 .os-bass-streak__n svg { width: 28px; height: 28px; fill: #fdba74; }
@@ -813,3 +813,6 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-tuner__hear { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; font-size: 0.95rem; }
 .os-tuner__hear:hover { color: #1d5fd4; }
 .os-bass-sol { color: #7c3aed; font-weight: 700; }
+
+/* Framework page */
+.os-h3 { font-size: 0.95rem; margin: 10px 0 4px; }

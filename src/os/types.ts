@@ -142,12 +142,9 @@ export interface Framework {
   modes: Record<Mode, ModeInfo>;
   framework: {
     intro: string;
-    terms: { term: string; text: string }[];
-    goalStandard: string[];
-    classify: string[];
+    dailyWin: string;
     windowEnd: { when: string; then: string }[];
-    focus: string;
-    principles: string[];
+    weeklyReview: string[];
   };
   quotes: string[];
 }

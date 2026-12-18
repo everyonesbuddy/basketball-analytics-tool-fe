@@ -47,7 +47,7 @@ function Learn({ view }: { view: BassView | null }) {
               Tune up first
             </Link>
           </div>
-          <div className="os-progress" aria-label={`${done} of ${LESSONS.length} lessons passed`}>
+          <div className="os-bass-progress" aria-label={`${done} of ${LESSONS.length} lessons passed`}>
             <span style={{ width: `${Math.max(2, pct)}%` }} />
           </div>
           <span className="os-small os-muted">
