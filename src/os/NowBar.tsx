@@ -60,7 +60,6 @@ export default function NowBar() {
         )}
       </div>
       <div className="os-nowbar__side">
-        {f.state === "goal" && b?.goalId && !b.loggedToday && <Link to="/">Moved it forward today?</Link>}
         <Link to="/settings#notifications" title="Push notifications on your phone">
           <FiBell /> Notifications
         </Link>
