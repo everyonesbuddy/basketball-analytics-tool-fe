@@ -115,7 +115,8 @@ function GoalCard({ info, row, onChanged }: { info: CategoryInfo; row: TodayGoal
           )}
           {row.window?.next && <div className="os-note">{row.window.next.text}</div>}
 
-          {view === "" && (row.loggedToday ? (
+          {view === "" && !row.scheduledToday && !row.loggedToday && <p className="os-small os-muted">Not on today's schedule. Its blocks: {row.days}.</p>}
+          {view === "" && (row.scheduledToday || row.loggedToday) && (row.loggedToday ? (
             <p className="os-flat"><CheckedIn outcome={row.outcomeToday} logId={row.logIdToday} onUndone={() => { setN((x) => x + 1); onChanged(); }} /></p>
           ) : (
             <QuickLog
