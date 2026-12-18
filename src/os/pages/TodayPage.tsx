@@ -75,9 +75,10 @@ export default function TodayPage() {
         </ol>
       </Card>
 
-      <Card title="Your six goals">
+      <Card title="Today's goals">
+        {!data.goals.some((g) => g.scheduledToday) && <p className="os-muted">No goal blocks today.</p>}
         <div className="os-goalgrid">
-          {data.goals.map((g) => (
+          {data.goals.filter((g) => g.scheduledToday).map((g) => (
             <div key={g.category} className="os-mini" style={{ borderTopColor: CATEGORY_COLOR[g.category] }}>
               <div className="os-row">
                 <CategoryTag category={g.category} />
@@ -93,6 +94,15 @@ export default function TodayPage() {
             </div>
           ))}
         </div>
+        {data.goals.some((g) => !g.scheduledToday && g.goal) && (
+          <p className="os-small os-muted">
+            Not today:{" "}
+            {data.goals
+              .filter((g) => !g.scheduledToday && g.goal)
+              .map((g) => `${g.category} (${g.days})`)
+              .join(", ")}
+          </p>
+        )}
       </Card>
 
       <blockquote className="os-quote">{data.quote}</blockquote>
