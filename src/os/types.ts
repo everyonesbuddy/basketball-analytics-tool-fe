@@ -41,6 +41,7 @@ export interface Block {
   label: string;
   goal?: Category;
   review?: boolean;
+  note?: string;
   now: boolean;
   past: boolean;
   category: Category | null;
@@ -107,7 +108,7 @@ export interface Today {
   focus: Focus;
   date: string;
   weekday: string;
-  dayType: "v1" | "v2" | "weekend";
+  dayType: "v1" | "v2" | "saturday" | "weekend";
   scheduleName: string;
   now: Block | null;
   nextGoalBlock: Block | null;
@@ -132,11 +133,12 @@ export interface ScheduleBlock {
   label: string;
   goal?: Category;
   review?: boolean;
+  note?: string;
 }
 
 export interface Framework {
   categories: CategoryInfo[];
-  schedules: Record<"v1" | "v2" | "weekend", { name: string; blocks: ScheduleBlock[] }>;
+  schedules: Record<"v1" | "v2" | "saturday" | "weekend", { name: string; blocks: ScheduleBlock[] }>;
   modes: Record<Mode, ModeInfo>;
   framework: {
     intro: string;
