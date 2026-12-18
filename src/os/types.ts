@@ -50,17 +50,6 @@ export interface Permutation {
   advice: string;
 }
 
-/** How to run a goal's blocks, from its obstacle. */
-export interface Advice {
-  label: string | null;
-  subGoal: { kind: "prerequisite" | "incremental"; text: string } | null;
-  pacing: (PacingInfo & { key: Mode }) | null;
-  rule: { key: string; title: string; core: string; tip: string } | null;
-  permutations: { n: number; name: string; tag: string; profile: Profile }[];
-  chosen: { n: number; name: string } | null;
-  timing: string | null;
-  classified: boolean;
-}
 export type Outcome = "progress" | "cleared";
 
 export interface Goal {
@@ -145,7 +134,6 @@ export interface TodayGoal {
   mode: Mode | null;
   modeName: string | null;
   reason: string | null;
-  advice: Advice | null;
   window: WindowStatus | null;
   loggedToday: boolean;
   outcomeToday: Outcome | null;
@@ -244,7 +232,6 @@ export interface ReviewGoal {
   mode: Mode;
   modeName: string;
   reason: string;
-  advice?: Advice | null;
   sessions: number;
   daysWorked: number;
   cleared: boolean;

@@ -3,9 +3,9 @@ import os, { errorText } from "../api";
 import { Card, CategoryTag, ErrorNote, Loading, PageHead, Progress } from "../Bits";
 import GoalForm from "../GoalForm";
 import HowItWorks from "../HowItWorks";
-import QuickLog, { CheckedIn, ModeReminders } from "../QuickLog";
+import QuickLog, { CheckedIn } from "../QuickLog";
 import { CATEGORY_COLOR, shortDate } from "../format";
-import type { Advice, CategoryInfo, Framework, Goal, GoalLog, Today, TodayGoal } from "../types";
+import type { CategoryInfo, Framework, Goal, GoalLog, Today, TodayGoal } from "../types";
 import { useLoad } from "../useLoad";
 
 type Data = { today: Today; framework: Framework; history: Goal[] };
@@ -114,7 +114,7 @@ function GoalCard({ info, row, onChanged }: { info: CategoryInfo; row: TodayGoal
               </div>
             )}
           </dl>
-          {row.advice && <AdviceBox advice={row.advice} />}
+          {row.reason && <p className="os-reminder">{row.reason === "Move it forward." ? "Set single or multiple and the time to result (Edit) to get a daily reminder." : `Today: ${row.reason}`}</p>}
           {g.percent >= 100 ? (
             <p className="os-ok">Cleared for this period.</p>
           ) : (
@@ -163,30 +163,6 @@ function GoalCard({ info, row, onChanged }: { info: CategoryInfo; row: TodayGoal
   );
 }
 
-/** How to run this goal's blocks: its obstacle classification, pacing boundary, sub-goals and the causal rule's best permutations. */
-function AdviceBox({ advice: a }: { advice: Advice }) {
-  if (!a.classified && !a.label && !a.pacing && !a.subGoal) {
-    return <p className="os-small os-muted">Classify the obstacle (Edit) to get its pacing boundary and the best permutations. Until then: permutation 4, different types one after another, is the best overall path.</p>;
-  }
-  return (
-    <div className="os-advice">
-      {a.label && <p><strong>Obstacle:</strong> {a.label}</p>}
-      {a.subGoal && <p>{a.subGoal.text}</p>}
-      {a.pacing && (
-        <p>
-          <strong>{a.pacing.name}, {a.pacing.short.toLowerCase()}:</strong> {a.pacing.execution} <span className="os-muted">Today counts if: {a.pacing.expectation}</span>
-        </p>
-      )}
-      {a.rule && <p><strong>Rule:</strong> {a.rule.core} {a.rule.tip}</p>}
-      <p>
-        <strong>Best permutations:</strong> {a.permutations.map((p) => `${p.n}. ${p.name}`).join(" · ")}
-        {a.chosen && <span className="os-muted"> · You chose {a.chosen.n}. {a.chosen.name}</span>}
-      </p>
-      {a.timing && <p className="os-muted">{a.timing}</p>}
-    </div>
-  );
-}
-
 /** One card per category: its active goal, its obstacle and pacing, window and sessions; set, log, edit, end. */
 export default function GoalsPage() {
   const { data, error, reload } = useLoad<Data>(load);
@@ -199,9 +175,6 @@ export default function GoalsPage() {
     <div className="os-page">
       <PageHead title="Goals & schedule" sub="Your six goals, one per category, each with its window and today's check-in." />
       <HowItWorks open />
-      <Card>
-        <ModeReminders />
-      </Card>
       {groups.map((group) => (
         <div key={group} className="os-group">
           <h2 className="os-group__title">{group}</h2>

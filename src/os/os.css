@@ -819,8 +819,7 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-scroll { overflow-x: auto; }
 .os-facts--wide div { grid-template-columns: 220px minmax(0, 1fr); }
 @media (max-width: 640px) { .os-facts--wide div, .os-facts div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
-.os-advice { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-strong); font-size: 0.88rem; display: grid; gap: 4px; }
-.os-advice p { margin: 0; }
 .os-fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 10px; margin: 0; }
 .os-fieldset legend { font-size: 0.82rem; font-weight: 700; padding: 0 4px; }
 .os-check { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; }
+.os-reminder { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-strong); font-size: 0.92rem; font-weight: 600; }

@@ -31,29 +31,6 @@ export function CheckedIn({ outcome, logId, onUndone }: { outcome: Outcome | nul
   );
 }
 
-/** How to run a goal block, by the goal's pacing boundary. The daily win is applying the cause, not the obstacle giving way. */
-export function ModeReminders() {
-  const rows: [string, string][] = [
-    ["Missing a tool?", "The block goes to getting it: a prerequisite sub-goal."],
-    ["Boundary 1, minutes or hours each?", "Clear as many as you can; count them."],
-    ["Boundary 2, 1 to 2 weeks each?", "Stay locked on the one obstacle; keep the stimulus going."],
-    ["Boundary 3, months?", "Sustain it; showing up is the win, the trend is weekly."],
-    ["Boundary 4, live?", "Attack each one in real time until the clock runs out."],
-  ];
-  return (
-    <div className="os-modehints">
-      <span className="os-kicker">How to run the block</span>
-      <ul>
-        {rows.map(([q, a]) => (
-          <li key={q}>
-            {q} <span>{a}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /**
  * The daily check-in: two buttons, moved it forward today or cleared the
  * goal for this period. `links`: the same two as small links (the timeline).
