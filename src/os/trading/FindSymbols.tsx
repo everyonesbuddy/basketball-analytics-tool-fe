@@ -18,7 +18,9 @@ export default function FindSymbols({
 }) {
   const s = view.settings;
   const [kind, setKind] = useState<"stock" | "crypto">("stock");
-  const [maxPrice, setMaxPrice] = useState("40");
+  const [maxPrice, setMaxPrice] = useState(
+    String(s.shareMax ?? (s.accountSize ? 1000 : 40)),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [res, setRes] = useState<FindView | null>(null);
@@ -29,7 +31,7 @@ export default function FindSymbols({
     setError("");
     try {
       const r = await os.get(
-        `/trading/discover?kind=${kind}&maxPrice=${Number(maxPrice) || 40}`,
+        `/trading/discover?kind=${kind}&maxPrice=${Number(maxPrice) || s.shareMax || 40}`,
       );
       setRes(r.data);
     } catch (err) {

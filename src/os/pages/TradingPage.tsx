@@ -19,6 +19,7 @@ import {
   signed,
 } from "../trading/format";
 import type {
+  AccountSizeKey,
   BaseKey,
   Idea,
   Play,
@@ -140,7 +141,7 @@ function Ideas({ view, reload }: { view: TradingView; reload: () => void }) {
     try {
       const r = await os.post("/trading/scan", {});
       setMsg(
-        `Scanned: ${r.data.found} idea${r.data.found === 1 ? "" : "s"}${r.data.skipped.length ? `; ${r.data.skipped.length} symbol${r.data.skipped.length === 1 ? "" : "s"} had no data` : ""}.`,
+        `Scanned: ${r.data.found} idea${r.data.found === 1 ? "" : "s"}${r.data.skipped.length ? `; ${r.data.skipped.length} symbol${r.data.skipped.length === 1 ? " was" : "s were"} skipped` : ""}.`,
       );
       reload();
     } catch (err) {
@@ -149,8 +150,24 @@ function Ideas({ view, reload }: { view: TradingView; reload: () => void }) {
       setScanning(false);
     }
   };
+  const size = view.accountSizes?.find((t) => t.key === view.settings.accountSize);
+  const offRange = view.scan.skipped.filter((x) => /a share is (over|under)/.test(x.why)).length;
   return (
     <div className="os-page">
+      <p className="os-small os-muted os-flat">
+        {size ? (
+          <>
+            <strong>{size.label}:</strong> {size.about}
+            {offRange ? ` ${offRange} symbol${offRange === 1 ? " was" : "s were"} outside the range and skipped.` : ""}{" "}
+            <Link to="/trading/settings">Change</Link>
+          </>
+        ) : (
+          <>
+            Pick your account size so ideas fit what you can buy.{" "}
+            <Link to="/trading/settings">Set it</Link>
+          </>
+        )}
+      </p>
       <details className="os-how-box">
         <summary>
           <strong>What it's reading:</strong> two years of daily prices, five
@@ -609,6 +626,106 @@ function Record({ view }: { view: TradingView }) {
 
 // ── Settings ───────────────────────────────────────────────────────────
 
+/**
+ * Account size: small, medium or big. Sets the share price range ideas are
+ * kept to and, if you say so, the size's watchlists, contract budget and
+ * weekly risk.
+ */
+function AccountSizeCard({
+  view,
+  onSaved,
+}: {
+  view: TradingView;
+  onSaved: () => void;
+}) {
+  const current = view.settings.accountSize;
+  const sizes = view.accountSizes || [];
+  const [pick, setPick] = useState<AccountSizeKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const chosen = sizes.find((t) => t.key === pick) || null;
+  const save = async (useDefaults: boolean) => {
+    if (!pick) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      await os.patch("/trading/settings", { accountSize: pick, useDefaults });
+      setPick(null);
+      onSaved();
+    } catch (err) {
+      setMsg(errorText(err, "Couldn't save."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card
+      title="Account size"
+      sub="What a trade should cost you. Ideas stay inside your size's share price range, and option contracts stay under its budget."
+    >
+      <div className="os-form os-settings">
+        <div className="os-seg os-seg--big" role="radiogroup" aria-label="Account size">
+          {sizes.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="radio"
+              aria-checked={(pick || current) === t.key}
+              className={(pick || current) === t.key ? "on" : ""}
+              onClick={() => setPick(t.key === current ? null : t.key)}
+            >
+              {t.label}
+              <small>{t.hint}</small>
+            </button>
+          ))}
+        </div>
+        {chosen ? (
+          <div className="os-how-box">
+            <p className="os-flat">
+              <strong>{chosen.label}:</strong> {chosen.about} Starts you at{" "}
+              {money(chosen.weeklyRisk, 0)} of risk a week.
+            </p>
+            <p className="os-small os-muted">
+              Also switch your watchlists, contract budget and weekly risk to
+              this size's starting set? Your own lists are replaced.
+            </p>
+            <div className="os-actions">
+              <button
+                className="os-btn os-btn--primary"
+                disabled={busy}
+                onClick={() => save(true)}
+              >
+                Switch everything
+              </button>
+              <button
+                className="os-btn"
+                disabled={busy}
+                onClick={() => save(false)}
+              >
+                Just the size, keep my lists
+              </button>
+              <button className="os-btn" disabled={busy} onClick={() => setPick(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : current ? (
+          <p className="os-small os-muted os-flat">
+            {sizes.find((t) => t.key === current)?.about} Symbols outside the
+            range are skipped in scans.
+          </p>
+        ) : (
+          <p className="os-small os-muted os-flat">
+            Not set: every share price is looked at, and contracts are only
+            limited by "Most you'll pay per option contract" below.
+          </p>
+        )}
+        {msg && <p className="os-bad os-small os-flat">{msg}</p>}
+      </div>
+    </Card>
+  );
+}
+
 function SettingsTab({
   view,
   onSaved,
@@ -650,6 +767,7 @@ function SettingsTab({
   };
   return (
     <div className="os-page">
+      <AccountSizeCard view={view} onSaved={onSaved} />
       <Card
         title="Watchlists"
         sub="Liquid names with busy option chains work best. Separate with commas."
