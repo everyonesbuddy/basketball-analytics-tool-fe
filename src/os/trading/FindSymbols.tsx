@@ -4,6 +4,7 @@ import os, { errorText } from "../api";
 import { Card, ErrorNote } from "../Bits";
 import { money, pctOf, signed } from "./format";
 import type { FindView, TradingView } from "./types";
+import { addToWatchlist } from "./watchlist";
 
 /**
  * Symbols worth adding: cheaper, liquid stocks with options you can afford,
@@ -42,12 +43,14 @@ export default function FindSymbols({
   };
 
   const add = async (symbol: string) => {
-    const body =
-      kind === "crypto"
-        ? { crypto: [...s.crypto, symbol] }
-        : { stocks: [...s.stocks, symbol] };
-    try {
-      await os.patch("/trading/settings", body);
+    setError("");
+    const r0 = await addToWatchlist(symbol, kind, s);
+    if (!r0.ok) {
+      const why = r0.checks.filter((c) => !c.ok).map((c) => c.detail);
+      setError(why.length ? `${r0.message} ${why.join(" ")}` : r0.message);
+      return;
+    }
+    {
       setRes((r) =>
         r
           ? {
@@ -59,8 +62,6 @@ export default function FindSymbols({
           : r,
       );
       onAdded();
-    } catch (err) {
-      setError(errorText(err, "Couldn't add it."));
     }
   };
 

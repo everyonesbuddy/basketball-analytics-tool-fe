@@ -8,6 +8,7 @@ import { useLoad } from "../useLoad";
 import IdeaCard from "../trading/IdeaCard";
 import HowItWorks from "../trading/HowItWorks";
 import FindSymbols from "../trading/FindSymbols";
+import { addToWatchlist, removeFromWatchlist, type AddResult } from "../trading/watchlist";
 import { BaseTag } from "../trading/BaseTag";
 import {
   BASE_COLOR,
@@ -627,6 +628,125 @@ function Record({ view }: { view: TradingView }) {
 // ── Settings ───────────────────────────────────────────────────────────
 
 /**
+ * Watchlists with an account size: the size's own list (kept by the app)
+ * and the ones you add. Each one you add is checked against the size first.
+ */
+function SizedWatchlist({ view, onSaved }: { view: TradingView; onSaved: () => void }) {
+  const s = view.settings;
+  const size = view.accountSizes?.find((t) => t.key === s.accountSize);
+  const [symbol, setSymbol] = useState("");
+  const [kind, setKind] = useState<"stock" | "crypto">("stock");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<AddResult | null>(null);
+  const [error, setError] = useState("");
+  const add = async () => {
+    const sym = symbol.trim().toUpperCase();
+    if (!sym) return;
+    setBusy(true);
+    setError("");
+    setResult(null);
+    const r = await addToWatchlist(sym, kind, s);
+    setBusy(false);
+    setResult(r);
+    if (r.ok) {
+      setSymbol("");
+      onSaved();
+    }
+  };
+  const remove = async (sym: string) => {
+    setError("");
+    const e = await removeFromWatchlist(sym);
+    if (e) setError(e);
+    else onSaved();
+  };
+  const coin = (c: string) => c.replace("-USD", "");
+  return (
+    <Card
+      title="Watchlists"
+      sub={`The ${size?.label.toLowerCase() || "account size"} list is picked for what that size can buy, and the app keeps it up to date. Add your own next to it; each one is checked first.`}
+    >
+      <div className="os-form os-settings">
+        <div>
+          <p className="os-small os-muted os-flat">{size?.label} list · stocks</p>
+          <div className="os-row">
+            {(s.base?.stocks || []).map((x) => (
+              <span key={x} className="os-chip os-chip--fixed" title="On the account size's list">
+                {x}
+              </span>
+            ))}
+          </div>
+          <p className="os-small os-muted os-flat">Crypto</p>
+          <div className="os-row">
+            {(s.base?.crypto || []).map((x) => (
+              <span key={x} className="os-chip os-chip--fixed">
+                {coin(x)}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="os-small os-muted os-flat">
+            Yours ({s.extras.stocks.length + s.extras.crypto.length} of 20)
+          </p>
+          {s.extras.stocks.length + s.extras.crypto.length === 0 ? (
+            <p className="os-small os-muted os-flat">None yet.</p>
+          ) : (
+            <div className="os-row">
+              {[...s.extras.stocks, ...s.extras.crypto].map((x) => (
+                <span key={x} className="os-chip">
+                  {coin(x)}
+                  <button className="os-chip__x" aria-label={`Remove ${x}`} onClick={() => remove(x)}>
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="os-row">
+          <div className="os-seg" role="radiogroup" aria-label="Kind">
+            {(["stock", "crypto"] as const).map((k) => (
+              <button key={k} type="button" className={kind === k ? "on" : ""} aria-checked={kind === k} role="radio" onClick={() => setKind(k)}>
+                {k === "stock" ? "Stock or ETF" : "Crypto"}
+              </button>
+            ))}
+          </div>
+          <input
+            className="os-input"
+            aria-label="Symbol to add"
+            placeholder={kind === "stock" ? "e.g. SOFI" : "e.g. DOGE"}
+            value={symbol}
+            onChange={(e) => setSymbol(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+            style={{ maxWidth: 160 }}
+          />
+          <button className="os-btn os-btn--primary" disabled={busy || !symbol.trim()} onClick={add}>
+            {busy ? "Checking…" : "Check and add"}
+          </button>
+        </div>
+        {result && (
+          <div className="os-how-box">
+            <p className={`os-flat ${result.ok ? "" : "os-bad"}`}>
+              <strong>{result.message}</strong>
+            </p>
+            {result.checks.length > 0 && (
+              <ul className="os-checks">
+                {result.checks.map((c) => (
+                  <li key={c.label} className={c.ok ? "ok" : "bad"}>
+                    <span aria-hidden="true">{c.ok ? "✓" : "✗"}</span> <strong>{c.label}.</strong> {c.detail}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {error && <p className="os-bad os-small os-flat">{error}</p>}
+      </div>
+    </Card>
+  );
+}
+
+/**
  * Account size: small, medium or big. Sets the share price range ideas are
  * kept to and, if you say so, the size's watchlists, contract budget and
  * weekly risk.
@@ -634,9 +754,11 @@ function Record({ view }: { view: TradingView }) {
 function AccountSizeCard({
   view,
   onSaved,
+  onNote,
 }: {
   view: TradingView;
   onSaved: () => void;
+  onNote: (text: string) => void;
 }) {
   const current = view.settings.accountSize;
   const sizes = view.accountSizes || [];
@@ -649,7 +771,9 @@ function AccountSizeCard({
     setBusy(true);
     setMsg("");
     try {
-      await os.patch("/trading/settings", { accountSize: pick, useDefaults });
+      const r = await os.patch("/trading/settings", { accountSize: pick, useDefaults });
+      const removed: { symbol: string; why: string }[] = r.data.removed || [];
+      onNote(removed.length ? `Removed from your own symbols: ${removed.map((x) => `${x.symbol} (${x.why})`).join(" ")}` : "");
       setPick(null);
       onSaved();
     } catch (err) {
@@ -686,8 +810,9 @@ function AccountSizeCard({
               {money(chosen.weeklyRisk, 0)} of risk a week.
             </p>
             <p className="os-small os-muted">
-              Also switch your watchlists, contract budget and weekly risk to
-              this size's starting set? Your own lists are replaced.
+              Its list of symbols comes with it. Also set your contract budget
+              and weekly risk to this size's? Symbols you added stay if their
+              price fits the new size.
             </p>
             <div className="os-actions">
               <button
@@ -695,14 +820,14 @@ function AccountSizeCard({
                 disabled={busy}
                 onClick={() => save(true)}
               >
-                Switch everything
+                Use its budget and risk too
               </button>
               <button
                 className="os-btn"
                 disabled={busy}
                 onClick={() => save(false)}
               >
-                Just the size, keep my lists
+                Keep my budget and risk
               </button>
               <button className="os-btn" disabled={busy} onClick={() => setPick(null)}>
                 Cancel
@@ -729,11 +854,16 @@ function AccountSizeCard({
 function SettingsTab({
   view,
   onSaved,
+  note,
+  onNote,
 }: {
   view: TradingView;
   onSaved: () => void;
+  note: string;
+  onNote: (text: string) => void;
 }) {
   const s = view.settings;
+  const sized = Boolean(s.accountSize);
   const [stocks, setStocks] = useState(s.stocks.join(", "));
   const [crypto, setCrypto] = useState(
     s.crypto.map((c) => c.replace("-USD", "")).join(", "),
@@ -751,8 +881,8 @@ function SettingsTab({
     setMsg("");
     try {
       await os.patch("/trading/settings", {
-        stocks,
-        crypto,
+        // With an account size the lists change one symbol at a time, above.
+        ...(sized ? {} : { stocks, crypto }),
         weeklyRisk: Number(weeklyRisk),
         split,
         minScore: Number(minScore),
@@ -767,7 +897,11 @@ function SettingsTab({
   };
   return (
     <div className="os-page">
-      <AccountSizeCard view={view} onSaved={onSaved} />
+      <AccountSizeCard view={view} onSaved={onSaved} onNote={onNote} />
+      {note && <p className="os-small os-flat os-how-box">{note}</p>}
+      {sized ? (
+        <SizedWatchlist view={view} onSaved={onSaved} />
+      ) : (
       <Card
         title="Watchlists"
         sub="Liquid names with busy option chains work best. Separate with commas."
@@ -793,6 +927,7 @@ function SettingsTab({
           </label>
         </div>
       </Card>
+      )}
       <Card
         title="Risk"
         sub="How much you're OK losing in a bad week, and how it splits across the bases. Sizes are worked out so a stop-out loses about that base's share."
@@ -901,6 +1036,7 @@ export default function TradingPage() {
     () => JSON.stringify(data?.settings || {}),
     [data],
   );
+  const [note, setNote] = useState("");
   const openCount = data?.plays.filter((p) => p.status === "open").length || 0;
   const hits =
     data?.plays.filter((p) => p.status === "open" && p.hit).length || 0;
@@ -943,7 +1079,7 @@ export default function TradingPage() {
             <Route
               path="settings"
               element={
-                <SettingsTab key={settingsKey} view={data} onSaved={reload} />
+                <SettingsTab key={settingsKey} view={data} onSaved={reload} note={note} onNote={setNote} />
               }
             />
           </Routes>
