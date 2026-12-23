@@ -117,7 +117,24 @@ export interface Group {
   worst: number | null;
 }
 
+export type AccountSizeKey = "small" | "medium" | "big";
+
+/** An account size: what a trade should cost (utils/os/accountTiers.js on the server). */
+export interface AccountSize {
+  key: AccountSizeKey;
+  label: string;
+  hint: string;
+  about: string;
+  shareMin: number;
+  shareMax: number | null;
+  maxContract: number;
+  weeklyRisk: number;
+}
+
 export interface Settings {
+  accountSize: AccountSizeKey | null;
+  shareMin: number | null;
+  shareMax: number | null;
   stocks: string[];
   crypto: string[];
   weeklyRisk: number;
@@ -148,6 +165,8 @@ export interface FindRow {
 export interface FindView {
   kind: "stock" | "crypto";
   maxPrice: number | null;
+  minPrice?: number | null;
+  accountSize?: AccountSizeKey | null;
   maxContract: number | null;
   rows: FindRow[];
   note: string;
@@ -155,6 +174,7 @@ export interface FindView {
 
 export interface TradingView {
   settings: Settings;
+  accountSizes: AccountSize[];
   bases: { key: BaseKey; name: string; stock: number[]; option: number[] }[];
   scan: {
     at: string | null;
