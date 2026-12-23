@@ -8,6 +8,7 @@ import { useLoad } from "../useLoad";
 import LessonPlayer from "../bass/LessonPlayer";
 import Tuner from "../bass/Tuner";
 import Explore from "../bass/Explore";
+import { StyleDetail, StyleList } from "../bass/Styles";
 import { LESSONS, LEVELS, nextLesson } from "../bass/lessons";
 import type { BassView } from "../bass/types";
 
@@ -113,10 +114,11 @@ export default function BassPage() {
   };
   return (
     <div className="os-page">
-      <PageHead title="Bass" sub="Learn the 4-string by playing: see it on the neck, hear it, then play it while the app listens." />
+      <PageHead title="Bass" sub="Learn the 4-string by playing: see it on the neck, hear it, then play it while the app listens. Then learn the grooves for every style, from makossa to church." />
       <SubNav
         items={[
           ["/bass", "Lessons", true],
+          ["/bass/styles", "Styles"],
           ["/bass/tuner", "Tuner"],
           ["/bass/neck", "The neck"],
         ]}
@@ -125,6 +127,8 @@ export default function BassPage() {
       <Routes>
         <Route index element={<Learn view={view} />} />
         <Route path="lesson/:key" element={<LessonRoute view={view} onSaved={setSaved} />} />
+        <Route path="styles" element={<StyleList view={view} />} />
+        <Route path="styles/:style" element={<StyleDetail view={view} onSaved={setSaved} />} />
         <Route path="tuner" element={<Tuner sensitivity={view?.sensitivity} onMinutes={addMinutes} />} />
         <Route path="neck" element={<Explore />} />
       </Routes>

@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { FiArrowLeft, FiArrowRight, FiHeadphones, FiMic, FiMinus, FiPlay, FiPlus, FiRotateCcw, FiSquare, FiStar } from "react-icons/fi";
+import { FiArrowLeft, FiArrowRight, FiHeadphones, FiMic, FiMinus, FiPlay, FiPlus, FiRepeat, FiRotateCcw, FiSquare, FiStar } from "react-icons/fi";
 import os, { errorText } from "../api";
 import { Card, ErrorNote } from "../Bits";
 import Fretboard, { type Dot, type LabelMode } from "./Fretboard";
 import { LESSONS, LEVELS, prepare, type Lesson } from "./lessons";
-import { audio, listen, play, pluck, type Listener } from "./audio";
+import { audio, listen, play, pluck, type DrumPattern, type Listener } from "./audio";
 import { scoreTake, steadyNote, type Heard, type NoteResult } from "./pitch";
 import { countLabel, midiOf, noteName, rootFor, sameNote, solfege, type Step } from "./theory";
 
 const PITCHES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 import type { BassView } from "./types";
 
-type Mode = "idle" | "hear" | "time" | "step";
+type Mode = "idle" | "hear" | "time" | "step" | "jam";
 
 const where = (s: Step) => (s.string ? `${s.string} string, ${s.fret === 0 ? "open" : `fret ${s.fret}`}` : "rest");
 
@@ -48,8 +48,24 @@ function Rhythm({ lesson, steps, starts, total, current, results }: { lesson: Le
 }
 
 /** A lesson: read the idea, hear it, then play it in time (scored) or step by step. */
-export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson; view: BassView | null; onSaved: (v: BassView) => void }) {
+export default function LessonPlayer({
+  lesson,
+  view,
+  onSaved,
+  drums = null,
+  nav = true,
+}: {
+  lesson: Lesson;
+  view: BassView | null;
+  onSaved: (v: BassView) => void;
+  /** A drum beat in the lesson's style (grooves); off for course lessons. */
+  drums?: DrumPattern | null;
+  /** Previous / next lesson links (the course); off for grooves. */
+  nav?: boolean;
+}) {
   const { steps, starts, total } = useMemo(() => prepare(lesson), [lesson]);
+  const [drumsOn, setDrumsOn] = useState(Boolean(drums));
+  const [jamBass, setJamBass] = useState(true);
   const [bpm, setBpm] = useState(lesson.bpm);
   const [clickOn, setClickOn] = useState(true);
   // Labels on the neck, remembered between lessons on this device.
@@ -129,8 +145,26 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
     setResults(null);
     setSummary(null);
     setMode("hear");
-    const h = play(steps, starts, total, { bpm, beatsPerBar: lesson.beatsPerBar, countIn: true, clickOn, notesOn: true, loop: false, onFrame: (i, b) => (setCurrent(Math.max(0, i)), setBeat(b)), onEnd: () => (setMode("idle"), setBeat(null)) });
+    const h = play(steps, starts, total, { bpm, beatsPerBar: lesson.beatsPerBar, countIn: true, clickOn: clickOn && !(drums && drumsOn), notesOn: true, loop: false, drums: drums && drumsOn ? drums : null, onFrame: (i, b) => (setCurrent(Math.max(0, i)), setBeat(b)), onEnd: () => (setMode("idle"), setBeat(null)) });
     stopRef.current = h.stop;
+  };
+
+  /** Jam: loop the groove with the drums, with or without the bass line, until you stop. Not scored. */
+  const jam = () => {
+    stopAll();
+    setMessage("");
+    setResults(null);
+    setSummary(null);
+    startedRef.current = performance.now();
+    setMode("jam");
+    const withDrums = Boolean(drums && drumsOn);
+    const h = play(steps, starts, total, { bpm, beatsPerBar: lesson.beatsPerBar, countIn: true, clickOn: !withDrums, notesOn: jamBass, loop: true, drums: withDrums ? drums : null, onFrame: (i, b) => (setCurrent(Math.max(0, i)), setBeat(b)) });
+    stopRef.current = () => {
+      h.stop();
+      // Jamming counts as practice.
+      const minutes = (performance.now() - startedRef.current) / 60000;
+      if (minutes >= 0.5) void os.post("/bass/practice", { minutes }).then((r) => onSaved(r.data)).catch(() => {});
+    };
   };
 
   const inTime = async () => {
@@ -280,14 +314,16 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
 
   return (
     <div className="os-page">
-      <div className="os-lessonbar">
-        <Link to="/bass" className="os-navlink">
-          <FiArrowLeft /> All lessons
-        </Link>
-        <span className="os-small os-muted">
-          Level {lesson.level}: {level?.name} · lesson {idx + 1} of {LESSONS.length}
-        </span>
-      </div>
+      {nav && (
+        <div className="os-lessonbar">
+          <Link to="/bass" className="os-navlink">
+            <FiArrowLeft /> All lessons
+          </Link>
+          <span className="os-small os-muted">
+            Level {lesson.level}: {level?.name} · lesson {idx + 1} of {LESSONS.length}
+          </span>
+        </div>
+      )}
 
       <Card
         title={lesson.title}
@@ -375,7 +411,7 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
                 <button className="os-btn os-btn--small" onClick={inTime}>
                   <FiRotateCcw /> Again
                 </button>
-                {summary.stars >= 2 && next && (
+                {summary.stars >= 2 && nav && next && (
                   <Link className="os-btn os-btn--small os-btn--primary" to={`/bass/lesson/${next.key}`}>
                     Next: {next.title} <FiArrowRight />
                   </Link>
@@ -401,6 +437,11 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
               <button className="os-btn os-btn--ghost" onClick={hear}>
                 <FiHeadphones /> Hear it
               </button>
+              {drums && (
+                <button className="os-btn os-btn--ghost" onClick={jam} title="Loop it with the drums until you stop; not scored">
+                  <FiRepeat /> Jam
+                </button>
+              )}
             </>
           )}
         </div>
@@ -425,6 +466,16 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
           <label className="os-check os-small">
             <input type="checkbox" checked={clickOn} onChange={(e) => setClickOn(e.target.checked)} /> Click with "Hear it"
           </label>
+          {drums && (
+            <>
+              <label className="os-check os-small">
+                <input type="checkbox" checked={drumsOn} disabled={busy} onChange={(e) => setDrumsOn(e.target.checked)} /> Drums
+              </label>
+              <label className="os-check os-small">
+                <input type="checkbox" checked={jamBass} disabled={busy} onChange={(e) => setJamBass(e.target.checked)} /> Bass line in Jam
+              </label>
+            </>
+          )}
           <label className="os-small">
             Labels{" "}
             <select className="os-input" value={labels} onChange={(e) => setLabels(e.target.value as LabelMode)}>
@@ -454,6 +505,7 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
         </p>
       </div>
 
+      {nav && (
       <div className="os-lessonnav">
         {prev ? (
           <Link to={`/bass/lesson/${prev.key}`}>
@@ -474,6 +526,7 @@ export default function LessonPlayer({ lesson, view, onSaved }: { lesson: Lesson
           </Link>
         )}
       </div>
+      )}
     </div>
   );
 }

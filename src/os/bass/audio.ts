@@ -58,6 +58,85 @@ export function click(when: number, accent: boolean, volume = 0.35) {
   o.stop(when + 0.06);
 }
 
+// ── Drums: a small kit drawn with oscillators and noise ─────────────────
+
+let noiseBuf: AudioBuffer | null = null;
+function noise(c: AudioContext): AudioBuffer {
+  if (!noiseBuf) {
+    noiseBuf = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuf;
+}
+
+/** A kick: a sine dropping from about 130 Hz to 45 Hz. */
+function kick(when: number, volume = 0.9) {
+  const c = audio();
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.frequency.setValueAtTime(130, when);
+  o.frequency.exponentialRampToValueAtTime(45, when + 0.12);
+  g.gain.setValueAtTime(volume, when);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.32);
+  o.connect(g).connect(c.destination);
+  o.start(when);
+  o.stop(when + 0.34);
+}
+
+/** Noise through a filter, for snare, rim and hi-hat. */
+function hiss(when: number, { type, freq, dur, volume }: { type: BiquadFilterType; freq: number; dur: number; volume: number }) {
+  const c = audio();
+  const src = c.createBufferSource();
+  src.buffer = noise(c);
+  const f = c.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  const g = c.createGain();
+  g.gain.setValueAtTime(volume, when);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+  src.connect(f).connect(g).connect(c.destination);
+  src.start(when);
+  src.stop(when + dur + 0.02);
+}
+
+/** One drum hit. */
+export function drum(kind: "kick" | "snare" | "rim" | "hat" | "open", when: number) {
+  if (kind === "kick") return kick(when);
+  if (kind === "snare") {
+    hiss(when, { type: "bandpass", freq: 1800, dur: 0.18, volume: 0.45 });
+    const c = audio();
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.frequency.value = 190;
+    g.gain.setValueAtTime(0.35, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.1);
+    o.connect(g).connect(c.destination);
+    o.start(when);
+    o.stop(when + 0.12);
+    return;
+  }
+  if (kind === "rim") return hiss(when, { type: "bandpass", freq: 3200, dur: 0.05, volume: 0.5 });
+  if (kind === "open") return hiss(when, { type: "highpass", freq: 7000, dur: 0.22, volume: 0.16 });
+  hiss(when, { type: "highpass", freq: 8000, dur: 0.04, volume: 0.18 });
+}
+
+/**
+ * A drum pattern for one bar: each line has one character per slot
+ * ("x" hit, "." none). grid = slots per bar: 16 for straight sixteenths in
+ * 4/4, 12 for triplet (shuffle) feel.
+ */
+export interface DrumPattern {
+  grid: number;
+  kick?: string;
+  snare?: string;
+  rim?: string;
+  hat?: string;
+  open?: string;
+}
+
+const VOICES = ["kick", "snare", "rim", "hat", "open"] as const;
+
 export interface PlayOptions {
   bpm: number;
   beatsPerBar: number;
@@ -65,6 +144,8 @@ export interface PlayOptions {
   clickOn: boolean;
   notesOn: boolean; // hear the bass part (off when it's your turn, so the mic only hears you)
   loop: boolean;
+  /** A drum beat under it (one bar, repeated). */
+  drums?: DrumPattern | null;
   /** Called on each animation frame with the step being played (-1 during the count-in) and the beat position. */
   onFrame?: (index: number, beat: number) => void;
   onEnd?: () => void;
@@ -84,6 +165,8 @@ export function play(steps: Step[], starts: number[], total: number, o: PlayOpti
   let scheduledBeat = -lead; // next click to schedule, in beats from startAt
   let nextStep = 0;
   let loopN = 0;
+  let nextSlot = 0; // next drum slot to schedule, counted from startAt
+  const slotBeats = o.drums ? o.beatsPerBar / o.drums.grid : 0;
   let stopped = false;
 
   const timer = window.setInterval(() => {
@@ -97,6 +180,17 @@ export function play(steps: Step[], starts: number[], total: number, o: PlayOpti
         if (!o.loop) break;
         scheduledBeat = 0;
         loopN += 1;
+      }
+    }
+    if (o.drums) {
+      for (;;) {
+        const beatPos = nextSlot * slotBeats;
+        if (!o.loop && beatPos >= total - 1e-6) break;
+        const at = startAt + beatPos * spb;
+        if (at > horizon) break;
+        const i = nextSlot % o.drums.grid;
+        for (const v of VOICES) if (o.drums[v]?.[i] === "x") drum(v, at);
+        nextSlot += 1;
       }
     }
     if (o.notesOn) {
