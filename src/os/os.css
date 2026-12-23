@@ -829,3 +829,11 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-goalhead { gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .os-blockpointers { padding: 0 6px 6px 88px; }
 @media (max-width: 640px) { .os-blockpointers { padding-left: 12px; } }
+
+/* Trading: the account size's own list, your symbols, and why one didn't fit */
+.os-chip--fixed { padding-right: 10px; background: #f1f5f9; color: #334155; }
+.os-chip__x { border: 0; background: none; cursor: pointer; color: #64748b; font-size: 1rem; line-height: 1; padding: 0 6px; min-height: 24px; }
+.os-chip__x:hover { color: #b91c1c; }
+.os-checks { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.86rem; }
+.os-checks .ok span { color: #15803d; }
+.os-checks .bad { color: #991b1b; }

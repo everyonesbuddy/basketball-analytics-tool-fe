@@ -133,6 +133,9 @@ export interface AccountSize {
 
 export interface Settings {
   accountSize: AccountSizeKey | null;
+  /** With an account size: its fixed list, and the symbols you added. */
+  base: { stocks: string[]; crypto: string[] } | null;
+  extras: { stocks: string[]; crypto: string[] };
   shareMin: number | null;
   shareMax: number | null;
   stocks: string[];
