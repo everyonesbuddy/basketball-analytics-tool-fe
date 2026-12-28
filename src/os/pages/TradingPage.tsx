@@ -8,6 +8,7 @@ import { useLoad } from "../useLoad";
 import IdeaCard from "../trading/IdeaCard";
 import HowItWorks from "../trading/HowItWorks";
 import FindSymbols from "../trading/FindSymbols";
+import PlayCard from "../trading/PlayCard";
 import { addToWatchlist, removeFromWatchlist, type AddResult } from "../trading/watchlist";
 import { BaseTag } from "../trading/BaseTag";
 import {
@@ -23,7 +24,6 @@ import type {
   AccountSizeKey,
   BaseKey,
   Idea,
-  Play,
   Settings,
   TradingView,
 } from "../trading/types";
@@ -286,148 +286,6 @@ function Ideas({ view, reload }: { view: TradingView; reload: () => void }) {
 
 // ── My plays ───────────────────────────────────────────────────────────
 
-function PlayRow({ p, reload }: { p: Play; reload: () => void }) {
-  const [closing, setClosing] = useState(false);
-  const [price, setPrice] = useState(String(p.lastPrice ?? ""));
-  const [reason, setReason] = useState(p.hit || "manual");
-  const [error, setError] = useState("");
-  const name =
-    p.kind === "option"
-      ? `${p.underlying} $${p.option?.strike} ${p.option?.type}`
-      : p.symbol.replace("-USD", "");
-  const r = p.returnPct;
-  const pl =
-    p.lastPrice !== null && p.status === "open"
-      ? (p.lastPrice - p.entryPrice) * p.qty * (p.kind === "option" ? 100 : 1)
-      : p.exitPrice !== null
-        ? (p.exitPrice - p.entryPrice) * p.qty * (p.kind === "option" ? 100 : 1)
-        : null;
-  const close = async () => {
-    try {
-      await os.patch(`/trading/plays/${p._id}`, {
-        close: { price: Number(price), reason },
-      });
-      reload();
-    } catch (err) {
-      setError(errorText(err, "Couldn't close it."));
-    }
-  };
-  return (
-    <li className={`os-tr-play ${p.hit ? `hit-${p.hit}` : ""}`}>
-      <div className="os-tr-play__main">
-        <div>
-          <div className="os-row" style={{ gap: 8 }}>
-            <strong>{name}</strong>
-            <BaseTag base={p.base} />
-            {p.hit === "target" && (
-              <span className="os-tag os-tag--ok">Target hit</span>
-            )}
-            {p.hit === "stop" && (
-              <span className="os-tag os-tag--warn">Stop hit</span>
-            )}
-          </div>
-          <span className="os-small os-muted">
-            {p.qty}{" "}
-            {p.kind === "option"
-              ? "contract"
-              : p.kind === "crypto"
-                ? "coin"
-                : "share"}
-            {p.qty === 1 ? "" : "s"} at {money(p.entryPrice)} ·{" "}
-            {p.status === "open"
-              ? `opened ${new Date(p.openedAt).toLocaleDateString()}`
-              : `closed ${p.closedAt ? new Date(p.closedAt).toLocaleDateString() : ""} (${p.exitReason})`}
-            {p.option?.expiration ? ` · expires ${p.option.expiration}` : ""}
-          </span>
-        </div>
-        <div className="os-tr-play__nums">
-          <span>
-            {p.status === "open" ? "Now" : "Out at"}{" "}
-            <strong>
-              {money(p.status === "open" ? p.lastPrice : p.exitPrice)}
-            </strong>
-          </span>
-          <span className={r === null ? "" : r >= 0 ? "os-ok" : "os-bad"}>
-            <strong>{signed(r)}</strong>{" "}
-            {pl !== null && (
-              <small>
-                ({pl >= 0 ? "+" : "-"}
-                {money(Math.abs(pl), 0)})
-              </small>
-            )}
-          </span>
-          <span className="os-small os-muted">
-            target {money(p.target)} · stop {money(p.stop)}
-          </span>
-        </div>
-      </div>
-      {p.status === "open" &&
-        (closing ? (
-          <div className="os-row">
-            <input
-              className="os-input"
-              type="number"
-              step="any"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              aria-label="Sold at"
-              style={{ width: 120 }}
-            />
-            <select
-              className="os-input"
-              value={reason}
-              onChange={(e) => setReason(e.target.value as typeof reason)}
-              aria-label="Why"
-            >
-              <option value="target">Hit target</option>
-              <option value="stop">Hit stop</option>
-              <option value="manual">My call</option>
-              <option value="expired">Expired</option>
-            </select>
-            <button
-              className="os-btn os-btn--small os-btn--primary"
-              onClick={close}
-              disabled={!(Number(price) >= 0)}
-            >
-              Close it
-            </button>
-            <button
-              className="os-btn os-btn--small os-btn--ghost"
-              onClick={() => setClosing(false)}
-            >
-              Cancel
-            </button>
-            {error && <span className="os-bad os-small">{error}</span>}
-          </div>
-        ) : (
-          <div className="os-row">
-            <button
-              className="os-btn os-btn--small"
-              onClick={() => setClosing(true)}
-            >
-              I sold it
-            </button>
-            <button
-              className="os-link os-link--muted"
-              onClick={async () => {
-                if (
-                  window.confirm(
-                    "Delete this play? (Use 'I sold it' to keep it in your record.)",
-                  )
-                ) {
-                  await os.delete(`/trading/plays/${p._id}`);
-                  reload();
-                }
-              }}
-            >
-              Delete
-            </button>
-          </div>
-        ))}
-    </li>
-  );
-}
-
 function Plays({ view, reload }: { view: TradingView; reload: () => void }) {
   const [refreshing, setRefreshing] = useState(false);
   const open = view.plays.filter((p) => p.status === "open");
@@ -442,7 +300,7 @@ function Plays({ view, reload }: { view: TradingView; reload: () => void }) {
     <div className="os-page">
       <Card
         title={`Open (${open.length})`}
-        sub="Prices update every 15 minutes in market hours (crypto anytime); you get a notification when one hits its target or stop."
+        sub="Each play says what to do now (hold, take profit, sell or cut it) and the last day of its plan. Prices update every 15 minutes in market hours (crypto anytime), or tap Update prices."
         right={
           <button
             className="os-btn os-btn--small"
@@ -459,18 +317,18 @@ function Plays({ view, reload }: { view: TradingView; reload: () => void }) {
             broker.
           </p>
         ) : (
-          <ul className="os-tr-plays">
+          <ul className="os-tr-pcards">
             {open.map((p) => (
-              <PlayRow key={p._id} p={p} reload={reload} />
+              <PlayCard key={p._id} p={p} reload={reload} />
             ))}
           </ul>
         )}
       </Card>
       {closed.length > 0 && (
         <Card title={`Closed (${closed.length})`}>
-          <ul className="os-tr-plays">
+          <ul className="os-tr-pcards">
             {closed.slice(0, 50).map((p) => (
-              <PlayRow key={p._id} p={p} reload={reload} />
+              <PlayCard key={p._id} p={p} reload={reload} />
             ))}
           </ul>
         </Card>
