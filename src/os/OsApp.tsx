@@ -16,6 +16,7 @@ import EventsPage from "./pages/EventsPage";
 import FoodPage from "./pages/FoodPage";
 import BassPage from "./pages/BassPage";
 import TradingPage from "./pages/TradingPage";
+import MoneyPage from "./pages/MoneyPage";
 import SportsPage from "./pages/SportsPage";
 import { GiGuitarBassHead } from "react-icons/gi";
 import { MdRestaurantMenu } from "react-icons/md";
@@ -54,7 +55,7 @@ const NAV: { title: string; items: Item[] }[] = [
     title: "Money",
     items: [
       { to: "/trading", label: "Trading", icon: <FiTrendingUp /> },
-      { to: "/money", label: "Money", icon: <FiDollarSign />, soon: true },
+      { to: "/money", label: "Money", icon: <FiDollarSign /> },
     ],
   },
   { title: "", items: [{ to: "/settings", label: "Settings", icon: <FiSettings /> }] },
@@ -66,11 +67,7 @@ const SOON: Record<string, { title: string; what: string[]; inputs: string }> = 
     what: ["Places you want to go, with the best months and typical fares", "When to book, with ready-made Google Flights searches"],
     inputs: "a place and rough dates",
   },
-  money: {
-    title: "Money",
-    what: ["Accounts and assets (car, business) for net worth and its trend", "Savings goals, like a trip budget"],
-    inputs: "a few balances once a month",
-  },
+
 };
 
 function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
@@ -100,6 +97,7 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
           <Route path="/food/*" element={<FoodPage />} />
           <Route path="/bass/*" element={<BassPage />} />
           <Route path="/trading/*" element={<TradingPage />} />
+          <Route path="/money/*" element={<MoneyPage />} />
           <Route path="/sports/*" element={<SportsPage />} />
           <Route path="/" element={<TodayPage />} />
           <Route path="/goals" element={<GoalsPage />} />
