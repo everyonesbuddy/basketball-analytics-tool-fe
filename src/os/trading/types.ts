@@ -95,6 +95,11 @@ export interface Play {
   qty: number;
   target: number | null;
   stop: number | null;
+  /** Options: the stock levels the plan was built on. */
+  underlyingTarget?: number | null;
+  underlyingStop?: number | null;
+  /** Options: the stock's price at the last check. */
+  underlyingPrice?: number | null;
   openedAt: string;
   status: "open" | "closed";
   exitPrice: number | null;
@@ -105,6 +110,27 @@ export interface Play {
   hit: "target" | "stop" | null;
   notes: string;
   returnPct: number | null;
+  /** What to do now (open plays only). */
+  advice: Advice | null;
+}
+
+export type AdviceAction =
+  "sell" | "take_profit" | "trim" | "cut" | "hold" | "watch";
+
+/** The desk's read on an open play (adviceFor in utils/os/trading.js). */
+export interface Advice {
+  action: AdviceAction;
+  urgency: "now" | "soon" | "none";
+  headline: string;
+  reasons: string[];
+  /** The plan's last day: a few days before expiration, or the end of the setup's 4-week window. */
+  exitBy: string;
+  daysLeft: number | null;
+  daysOpen: number;
+  /** 0 = at the stop, 1 = at the target. */
+  progress: number | null;
+  moneyness: "in" | "at" | "out" | null;
+  breakeven: number | null;
 }
 
 export interface Group {

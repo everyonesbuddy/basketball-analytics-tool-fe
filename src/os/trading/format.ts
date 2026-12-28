@@ -58,3 +58,25 @@ export function scoreParts(idea: {
         : 10;
   return { fit: Math.round(fit), rr: Math.round(rr), past: Math.round(past) };
 }
+
+/** "Fri, Jan 16, 2027" from YYYY-MM-DD (read as a calendar date, not a time). */
+export const longDate = (d: string | null | undefined) => {
+  if (!d) return "–";
+  const [y, m, day] = d.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, day).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+};
+/** "Jan 16" from YYYY-MM-DD. */
+export const shortDate = (d: string | null | undefined) => {
+  if (!d) return "–";
+  const [y, m, day] = d.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+};
+export const daysWord = (n: number) => `${n} day${n === 1 ? "" : "s"}`;

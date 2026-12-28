@@ -3,7 +3,16 @@ import { FiArrowDownRight, FiArrowUpRight, FiPlus } from "react-icons/fi";
 import os, { errorText } from "../api";
 import { BaseTag } from "./BaseTag";
 import { Link } from "react-router-dom";
-import { BASE_NAME, money, pctOf, scoreParts, signed } from "./format";
+import {
+  BASE_NAME,
+  daysWord,
+  longDate,
+  money,
+  pctOf,
+  scoreParts,
+  shortDate,
+  signed,
+} from "./format";
 import type { BaseKey, Idea, OptionPick } from "./types";
 
 type Draft = {
@@ -60,10 +69,21 @@ function TrackForm({
         : "shares";
   return (
     <div className="os-tr-track">
-      <strong>Track it: you placed this yourself</strong>
+      <strong>
+        Track it:{" "}
+        {d.kind === "option" && d.option
+          ? `${d.underlying} ${money(d.option.strike)} ${d.option.type}, expires ${longDate(d.option.expiration)}`
+          : `${d.symbol.replace("-USD", "")} ${unit}`}
+      </strong>
+      <span className="os-small os-muted">
+        You placed this with your broker; the desk tracks it and tells you when
+        to sell.
+      </span>
       <div className="os-tr-track__fields">
         <label>
-          Your price
+          {d.kind === "option"
+            ? "Price you paid (per share, e.g. 1.20)"
+            : "Price you paid"}
           <input
             className="os-input"
             type="number"
@@ -83,7 +103,9 @@ function TrackForm({
           />
         </label>
         <label>
-          Sell at (target)
+          {d.kind === "option"
+            ? "Sell the contract at (target)"
+            : "Sell at (target)"}
           <input
             className="os-input"
             type="number"
@@ -125,71 +147,116 @@ function TrackForm({
   );
 }
 
-function OptionRow({
+/** One contract written out as a trade: what to buy, what to pay, when to sell, when to get out. */
+function OptionPlan({
   o,
+  idea,
   onTrack,
   maxContract,
 }: {
   o: OptionPick;
+  idea: Idea;
   onTrack: () => void;
   maxContract: number | null;
 }) {
+  const sym = idea.symbol;
+  const put = o.type === "put";
+  // The plan's last day, as the desk tracks it: 3 days before expiration, or
+  // the setup's 4-week window from today, whichever comes first.
+  const sellBy = (() => {
+    const [y, m, d] = o.expiration.split("-").map(Number);
+    const beforeExpiry = new Date(y, m - 1, d - 3);
+    const windowEnd = new Date();
+    windowEnd.setDate(windowEnd.getDate() + 28);
+    const t = beforeExpiry < windowEnd ? beforeExpiry : windowEnd;
+    return t.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  })();
+  const oneRisks = o.mid * 100 * (o.base === "homeRun" ? 1 : o.lossPct / 100);
   return (
-    <tr className={o.overBudget ? "os-tr-over" : ""}>
-      <td>
-        <BaseTag base={o.base} />
-      </td>
-      <td>
-        {o.intent === "budget" && (
-          <span className="os-tr-budgettag">Best under ${maxContract}</span>
-        )}
-        <strong>
-          ${o.strike} {o.type}
-        </strong>
-        <div className="os-small os-muted">
-          {o.expiration} · {o.days}d · Δ {Math.abs(o.delta).toFixed(2)}
-        </div>
-      </td>
-      <td className="os-num">
-        {money(o.mid, 2)}
-        <div className={`os-small ${o.overBudget ? "os-bad" : "os-muted"}`}>
-          {money(o.cost, 0)} each
-          {o.overBudget ? ` · over your $${maxContract}` : ""}
-        </div>
-      </td>
-      <td className="os-num os-ok">{signed(o.gainPct)}</td>
-      <td className="os-num os-bad">-{o.lossPct}%</td>
-      <td className="os-num">
-        {o.size?.qty ? (
-          <>
-            {o.size.qty}
-            <div className="os-small os-muted">
-              risk {money(o.size.maxLoss, 0)}
-            </div>
-          </>
-        ) : (
-          <span
-            className="os-small os-muted"
-            title="More than this base's share of your weekly risk"
-          >
-            1 risks{" "}
-            {money(
-              o.mid * 100 * (o.base === "homeRun" ? 1 : o.lossPct / 100),
-              0,
-            )}
+    <div className={`os-tr-opt ${o.overBudget ? "os-tr-over" : ""}`}>
+      <div className="os-tr-opt__head">
+        <div className="os-row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <BaseTag base={o.base} />
+          <span className={`os-tr-kind os-tr-kind--${o.type}`}>
+            {put ? "Put" : "Call"}
           </span>
-        )}
-      </td>
-      <td>
+          <strong>
+            Buy the {sym} {money(o.strike)} {o.type}
+          </strong>
+          <span className="os-muted os-small">
+            expires {longDate(o.expiration)} ({daysWord(o.days)})
+          </span>
+          {o.intent === "budget" && (
+            <span className="os-tr-budgettag">Best under ${maxContract}</span>
+          )}
+        </div>
         <button
           className="os-btn os-btn--small"
           onClick={onTrack}
           aria-label={`Track ${o.contract}`}
         >
-          <FiPlus /> Track
+          <FiPlus /> I bought it
         </button>
-      </td>
-    </tr>
+      </div>
+      <p className="os-small os-flat">
+        The right to {put ? "sell" : "buy"} 100 shares of {sym} at{" "}
+        {money(o.strike)} until {shortDate(o.expiration)}. It moves about{" "}
+        {money(Math.abs(o.delta))} for each $1 {sym} moves; {o.note}.
+      </p>
+      <div className="os-tr-opt__grid">
+        <div>
+          <span>Enter at</span>
+          <strong>{money(o.mid, 2)}</strong>
+          <small className={o.overBudget ? "os-bad" : ""}>
+            {money(o.cost, 0)} per contract
+            {o.overBudget ? `, over your $${maxContract}` : ""}
+          </small>
+        </div>
+        <div>
+          <span>
+            Sell when {sym} hits {money(idea.target)}
+          </span>
+          <strong className="os-ok">≈ {money(o.atTarget, 2)}</strong>
+          <small className="os-ok">{signed(o.gainPct)}</small>
+        </div>
+        <div>
+          <span>
+            Get out if {sym} hits {money(idea.stop)}
+          </span>
+          <strong className="os-bad">≈ {money(o.atStop, 2)}</strong>
+          <small className="os-bad">-{o.lossPct}%</small>
+        </div>
+        <div>
+          <span>Break-even at expiry</span>
+          <strong>{money(o.breakevenAtExpiry)}</strong>
+          <small>
+            {sym} {put ? "below" : "above"} this
+          </small>
+        </div>
+        <div>
+          <span>How many</span>
+          <strong>
+            {o.size?.qty
+              ? `${o.size.qty} contract${o.size.qty === 1 ? "" : "s"}`
+              : "1 at most"}
+          </strong>
+          <small title="More than this base's share of your weekly risk">
+            {o.size?.qty
+              ? `risk ${money(o.size.maxLoss, 0)}`
+              : `1 risks ${money(oneRisks, 0)}`}
+          </small>
+        </div>
+        <div>
+          <span>Sell by</span>
+          <strong>{sellBy}</strong>
+          <small>don't hold to expiry</small>
+        </div>
+      </div>
+      <p className="os-small os-muted os-flat">
+        Use a limit order near {money(o.mid, 2)} (bid {money(o.bid, 2)}, ask{" "}
+        {money(o.ask, 2)}).
+      </p>
+    </div>
   );
 }
 
@@ -310,16 +377,17 @@ export default function IdeaCard({
 
       <div className="os-tr-plan">
         <div>
-          <span>Price</span>
-          <strong>{money(idea.price)}</strong>
+          <span>Enter around</span>
+          <strong>{money(idea.entry)}</strong>
+          <small>now {money(idea.price)}</small>
         </div>
         <div>
-          <span>Target</span>
+          <span>Sell at (target)</span>
           <strong className="os-ok">{money(idea.target)}</strong>
           <small>{signed(up ? idea.gainPct : -idea.gainPct)}</small>
         </div>
         <div>
-          <span>Stop</span>
+          <span>Get out at (stop)</span>
           <strong className="os-bad">{money(idea.stop)}</strong>
           <small>{signed(up ? -idea.lossPct : idea.lossPct)}</small>
         </div>
@@ -373,7 +441,7 @@ export default function IdeaCard({
             )}
           </span>
           <button className="os-btn os-btn--small" onClick={trackShares}>
-            <FiPlus /> Track
+            <FiPlus /> I bought it
           </button>
         </div>
       )}
@@ -386,47 +454,34 @@ export default function IdeaCard({
               {idea.options.length === 1 ? "" : "s"}
             </strong>{" "}
             <span className="os-muted">
-              · same idea, pick your base:{" "}
+              · ways to play it with options, pick your base:{" "}
               {[...new Set(idea.options.map((o) => o.base))]
                 .map((b) => BASE_NAME[b])
                 .join(", ")}
             </span>
           </summary>
           <p className="os-small os-muted os-flat">
-            Priced at the mid. Gain and loss if the stock reaches the target or
-            stop in about two weeks (or halfway to expiry).
+            Each is one trade written out: what to buy, what to pay, and when to
+            sell. Prices are the mid; gain and loss assume {idea.symbol} reaches
+            the target or stop in about two weeks (or halfway to expiry).
             {maxContract
               ? idea.options.every((o) => o.overBudget)
                 ? ` Nothing on ${idea.symbol} fits your $${maxContract} a contract: it's shown so you can see it, but this one is probably a pass. Try Find symbols for cheaper names.`
                 : ` Contracts over your $${maxContract} are greyed out at the bottom.`
               : " Set a max per contract in Settings to see what fits your budget first."}
           </p>
-          <div className="os-tr-tablewrap">
-            <table className="os-table os-table--wide">
-              <thead>
-                <tr>
-                  <th>Base</th>
-                  <th>Contract</th>
-                  <th className="os-num">Price</th>
-                  <th className="os-num">At target</th>
-                  <th className="os-num">At stop</th>
-                  <th className="os-num">Size</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {[...idea.options]
-                  .sort((a, b) => Number(!!a.overBudget) - Number(!!b.overBudget))
-                  .map((o) => (
-                    <OptionRow
-                      key={o.contract}
-                      o={o}
-                      onTrack={() => trackOption(o)}
-                      maxContract={maxContract}
-                    />
-                  ))}
-              </tbody>
-            </table>
+          <div className="os-tr-opts">
+            {[...idea.options]
+              .sort((a, b) => Number(!!a.overBudget) - Number(!!b.overBudget))
+              .map((o) => (
+                <OptionPlan
+                  key={o.contract}
+                  o={o}
+                  idea={idea}
+                  onTrack={() => trackOption(o)}
+                  maxContract={maxContract}
+                />
+              ))}
           </div>
         </details>
       )}
