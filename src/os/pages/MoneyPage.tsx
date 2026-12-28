@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import os, { errorText } from "../api";
 import { Card, ErrorNote, Loading, PageHead, Progress } from "../Bits";
 import { SubNav } from "../gifting/SubNav";
 import { useLoad } from "../useLoad";
+import MoneyPlan from "./MoneyPlan";
+import MoneyReport from "./MoneyReport";
 
 /**
  * Money: banks connected through Plaid (read-only), this month's budget and
@@ -31,6 +33,8 @@ type Overview = {
   unassigned: number;
   history: (Summary & { label: string })[];
   hasBanks: boolean;
+  autoFund: boolean;
+  planMode: "" | "recommended" | "custom";
 };
 type Account = { accountId: string; name: string; officialName: string; mask: string; type: string; subtype: string; current: number | null; available: number | null; limit: number | null; hidden: boolean; nickname: string };
 type Bank = { _id: string; institution: string; status: "ok" | "relink" | "error"; error: string; lastSyncedAt: string | null; accounts: Account[] };
@@ -58,16 +62,27 @@ export default function MoneyPage() {
   const relink = status.data?.banks.filter((b) => b.status === "relink").length || 0;
   return (
     <div className="os-page">
-      <PageHead title="Money" sub="Your banks (read-only), this month's budget, savings pools that keep growing, and where the money goes." />
+      <div className="no-print">
+      <PageHead
+        title="Money"
+        sub="Your banks (read-only), this month's budget, savings pools that keep growing, and where the money goes."
+        right={
+          <Link className="os-btn os-btn--small" to="/money/report">
+            Print report
+          </Link>
+        }
+      />
       <SubNav
         items={[
           ["/money", "This month", true],
+          ["/money/plan", "Plan"],
           ["/money/pools", "Savings pools"],
           ["/money/history", "History"],
           ["/money/transactions", "Transactions"],
           ["/money/banks", `Banks${relink ? " (sign in again)" : ""}`],
         ]}
       />
+      </div>
       <OAuthReturn onDone={reloadAll} />
       {ov.error && <ErrorNote text={ov.error} />}
       {!ov.data || !status.data ? (
@@ -75,13 +90,15 @@ export default function MoneyPage() {
       ) : (
         <Routes>
           <Route index element={<ThisMonth o={ov.data} status={status.data} setMonth={setMonth} reload={ov.reload} />} />
+          <Route path="plan" element={<MoneyPlan onSaved={ov.reload} />} />
+          <Route path="report" element={<MoneyReport />} />
           <Route path="pools" element={<Pools o={ov.data} status={status.data} reload={ov.reload} />} />
           <Route path="history" element={<History o={ov.data} />} />
           <Route path="transactions" element={<Transactions o={ov.data} reload={ov.reload} />} />
           <Route path="banks" element={<Banks status={status.data} reload={reloadAll} />} />
         </Routes>
       )}
-      <p className="os-small os-muted">Bank access is read-only through Plaid: nothing here can move money. Budgets and pools are your plan; moving the money is up to you.</p>
+      <p className="os-small os-muted no-print">Bank access is read-only through Plaid: nothing here can move money. Budgets and pools are your plan; moving the money is up to you.</p>
     </div>
   );
 }
@@ -343,7 +360,8 @@ function Pools({ o, status, reload }: { o: Overview; status: Status; reload: () 
           {o.balances.savings > 0 && <Tile label="Savings accounts hold" value={usd(o.balances.savings)} sub={o.unassigned >= 0 ? `${usd(o.unassigned)} not in a pool yet` : `${usd(-o.unassigned)} less than your pools`} />}
         </div>
         <div className="os-row" style={{ gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-          {due > 0 && o.isNow && (
+          {o.autoFund && <span className="os-small os-mo-auto">Auto-split is on: transfers to savings fill these on their own (Plan tab).</span>}
+          {due > 0 && o.isNow && !o.autoFund && (
             <button className="os-btn os-btn--primary" onClick={() => act(() => os.post("/money/pools/fund", { month: o.month }), `Funded ${usd(due)} for ${monthName(o.month)}.`)}>
               I moved {usd(due)} to savings: mark this month funded
             </button>
@@ -351,6 +369,11 @@ function Pools({ o, status, reload }: { o: Overview; status: Status; reload: () 
           <button className="os-btn" onClick={() => setAdding(true)}>
             New pool
           </button>
+          {o.pools.length > 0 && !o.planMode && (
+            <Link className="os-btn" to="/money/plan">
+              Get a suggested split
+            </Link>
+          )}
           {o.pools.length === 0 && (
             <button className="os-btn" onClick={() => act(() => os.post("/money/pools/starter"))}>
               Start with Emergency fund, Travel, Experiences, Investing
