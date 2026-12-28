@@ -14,7 +14,7 @@ import { POOL_COLORS, monthName, poolMonthly, project, reachBy, usd, type PlanDa
 
 const SPLIT_COLORS = { needs: "#475569", wants: "#f59e0b", savings: "#7c3aed", left: "#cbd5e1" };
 
-export function SplitBar({ split, income, label }: { split: Split; income: number; label?: string }) {
+export function SplitBar({ split, income, label, dollars }: { split: Split; income: number; label?: string; dollars?: Partial<Record<"needs" | "wants" | "savings" | "left", number>> }) {
   const left = Math.max(0, 100 - split.needs - split.wants - split.savings);
   const parts = [
     ["needs", split.needs],
@@ -38,7 +38,7 @@ export function SplitBar({ split, income, label }: { split: Split; income: numbe
         {parts.map(([k, v]) => (
           <span key={k}>
             <i style={{ background: SPLIT_COLORS[k] }} />
-            {k === "left" ? "Unplanned" : k[0].toUpperCase() + k.slice(1)} <strong>{v}%</strong> <span className="os-muted">{usd((v / 100) * income)}</span>
+            {k === "left" ? "Unplanned" : k[0].toUpperCase() + k.slice(1)} <strong>{v}%</strong> <span className="os-muted">{usd(dollars?.[k] ?? (v / 100) * income)}</span>
           </span>
         ))}
       </div>
@@ -63,7 +63,10 @@ export default function MoneyPlan({ onSaved }: { onSaved: () => void }) {
 
 function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
   const rec = d.recommended;
-  const start = d.mine || (rec ? { split: rec.split, shares: rec.shares } : null);
+  // Your own percentages start from your saved plan, else from what you do now.
+  const start = d.mine || (d.current ? { split: d.current.split, shares: d.current.shares } : rec ? { split: rec.split, shares: rec.shares } : null);
+  const [touched, setTouched] = useState(false);
+  const showMine = !!d.mine || touched;
   const [split, setSplit] = useState<Split>(start?.split || { needs: 50, wants: 30, savings: 20 });
   const [shares, setShares] = useState<Record<string, number>>(() => Object.fromEntries(d.pools.map((p) => [p._id, start?.shares[p._id] ?? 0])));
   const [msg, setMsg] = useState("");
@@ -76,14 +79,13 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
     const out: { key: string; name: string; color: string; monthly: Record<string, number> }[] = [];
     if (d.current) out.push({ key: "current", name: "What you do now", color: "#94a3b8", monthly: Object.fromEntries(Object.entries(d.current.shares).map(([k, v]) => [k, (d.current!.monthlySavings * v) / 100])) });
     if (rec) out.push({ key: "rec", name: "My recommendation", color: "#7c3aed", monthly: poolMonthly(d.income, rec.split, rec.shares) });
-    out.push({ key: "mine", name: "Your percentages", color: "#ea580c", monthly: poolMonthly(d.income, split, shares) });
+    if (showMine) out.push({ key: "mine", name: "Your percentages", color: "#ea580c", monthly: poolMonthly(d.income, split, shares) });
     return out;
   })();
   const per = scenarios.map((s) => project(d.pools, s.monthly, d.month));
   const lines = per[0].map((row, i) => Object.fromEntries([["month", row.month], ...scenarios.map((s, j) => [s.key, per[j][i].total])]));
-  const chosen = d.mode === "custom" ? scenarios.find((s) => s.key === "mine")! : scenarios.find((s) => s.key === "rec") || scenarios[scenarios.length - 1];
   const [stackOf, setStackOf] = useState<"rec" | "mine" | "current">(d.mode === "custom" ? "mine" : "rec");
-  const stackScenario = scenarios.find((s) => s.key === stackOf) || chosen;
+  const stackScenario = scenarios.find((s) => s.key === stackOf) || scenarios.find((s) => s.key === "rec") || scenarios[0];
   const stack = project(d.pools, stackScenario.monthly, d.month);
 
   const save = async (body: Record<string, unknown>, done: string) => {
@@ -139,7 +141,7 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
         <div className="os-mo-compare">
           <div>
             <h4>What you do now</h4>
-            <SplitBar split={d.current!.split} income={d.baseline.income} />
+            <SplitBar split={d.current!.split} income={d.baseline.income} dollars={{ needs: d.baseline.needs, wants: d.baseline.wants, savings: d.baseline.saved, left: d.baseline.left }} />
             <p className="os-small os-muted os-flat">
               {usd(d.baseline.saved)} a month moved to savings; {usd(d.baseline.left)} ({d.baseline.pct.left}%) left in checking without a job.
             </p>
@@ -155,8 +157,16 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
             <h4>
               Your percentages {d.mode === "custom" && <span className="os-tag">In use</span>}
             </h4>
-            <SplitBar split={split} income={d.income} />
-            <p className="os-small os-muted os-flat">{usd((split.savings / 100) * d.income)} a month into your pools.</p>
+            {showMine ? (
+              <>
+                <SplitBar split={split} income={d.income} />
+                <p className="os-small os-muted os-flat">
+                  {usd((split.savings / 100) * d.income)} a month into your pools.{!d.mine && " Not saved yet."}
+                </p>
+              </>
+            ) : (
+              <p className="os-small os-muted os-flat">Not set. Move the sliders below to try your own split (they start from what you do now), or copy my recommendation and adjust it.</p>
+            )}
           </div>
         </div>
         <ul className="os-mo-why">
@@ -173,6 +183,7 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
             onClick={() => {
               setSplit(rec.split);
               setShares(Object.fromEntries(d.pools.map((p) => [p._id, rec.shares[p._id] ?? 0])));
+              setTouched(true);
             }}
           >
             Copy it into your percentages
@@ -181,7 +192,7 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
         {msg && <p className="os-small">{msg}</p>}
       </Card>
 
-      <Card title="Your percentages" sub="Move these to try your own plan; the charts below update as you go. Save to put it in use.">
+      <Card title="Your percentages" sub={d.mine ? "Your saved split. Move these to change it; the charts below update as you go." : "Starts from what you do now. Move these to try your own plan; the charts below update as you go. Save to put it in use."}>
         <div className="os-mo-sliders">
           {(["needs", "wants", "savings"] as const).map((k) => (
             <label key={k}>
@@ -190,7 +201,10 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
                 {k === "needs" && <span className="os-muted os-small"> · now {d.baseline!.pct.needs}%</span>}
                 {k === "wants" && <span className="os-muted os-small"> · now {d.baseline!.pct.wants}%</span>}
               </span>
-              <input type="range" min={0} max={100} value={split[k]} onChange={(e) => setSplit({ ...split, [k]: Number(e.target.value) })} />
+              <input type="range" min={0} max={100} value={split[k]} onChange={(e) => {
+                  setSplit({ ...split, [k]: Number(e.target.value) });
+                  setTouched(true);
+                }} />
             </label>
           ))}
         </div>
@@ -206,7 +220,10 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
                     {p.name} <strong>{shares[p._id] || 0}%</strong> <span className="os-muted">{usd(poolMonthly(d.income, split, shares)[p._id])}/mo</span>
                     <span className="os-muted os-small"> · recommended {rec.shares[p._id] ?? 0}%</span>
                   </span>
-                  <input type="range" min={0} max={100} value={shares[p._id] || 0} onChange={(e) => setShares({ ...shares, [p._id]: Number(e.target.value) })} />
+                  <input type="range" min={0} max={100} value={shares[p._id] || 0} onChange={(e) => {
+                      setShares({ ...shares, [p._id]: Number(e.target.value) });
+                      setTouched(true);
+                    }} />
                   {rec.poolWhy[p._id] && <small className="os-muted">{rec.poolWhy[p._id]}</small>}
                 </label>
               ))}

@@ -14,7 +14,7 @@ import MoneyReport from "./MoneyReport";
  */
 
 type Category = { key: string; label: string; group: string };
-type Summary = { month: string; income: number; spent: number; saved: number; fromPools: number; net: number; byCategory: Record<string, number>; incomeSources: { name: string; amount: number }[] };
+type Summary = { month: string; income: number; spent: number; saved: number; fromPools: number; net: number; byCategory: Record<string, number>; incomeSources: { name: string; amount: number; count?: number }[] };
 type PoolState = { balance: number; fundedThisMonth: number; spentThisMonth: number; fundedTotal: number; spentTotal: number; dueThisMonth: number; progress: number | null; toGo: number | null; reachBy: string | null; neededMonthly: number | null; onTrack: boolean | null };
 type Pool = { _id: string; name: string; kind: string; monthly: number; target: number | null; targetDate: string; startBalance: number; accountId: string; state: PoolState };
 type Overview = {
@@ -213,7 +213,10 @@ function ThisMonth({ o, status, setMonth, reload }: { o: Overview; status: Statu
           <ul className="os-mo-list">
             {s.incomeSources.map((x) => (
               <li key={x.name}>
-                <span>{x.name}</span>
+                <span>
+                  {x.name}
+                  {x.count && x.count > 1 ? <span className="os-muted os-small"> · {x.count} deposits</span> : null}
+                </span>
                 <strong className="os-ok">{usd(x.amount)}</strong>
               </li>
             ))}
