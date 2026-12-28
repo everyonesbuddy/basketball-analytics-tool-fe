@@ -6,6 +6,7 @@ import BetsBoard from "../sports/BetsBoard";
 import MyBets from "../sports/MyBets";
 import HowItWorks from "../sports/HowItWorks";
 import FantasyLeague from "../sports/League";
+import NbaLeague from "../sports/NbaLeague";
 
 /**
  * Sports in one place: bet ideas from the numbers, the bets you placed,
@@ -36,7 +37,7 @@ export default function SportsPage() {
   );
 }
 
-/** Fantasy, by sport: NFL (your league first, then the other tools) and NBA. */
+/** Fantasy, by sport: your league first, then the other tools (NFL and NBA). */
 function Fantasy() {
   return (
     <>
@@ -57,7 +58,16 @@ function Fantasy() {
             />
           }
         />
-        <Route path="nba" element={<Dashboard key="nba-fantasy" section="nba-fantasy" />} />
+        <Route
+          path="nba"
+          element={
+            <Dashboard
+              key="nba-fantasy"
+              section="nba-fantasy"
+              lead={{ label: "My league", hint: "Every roster in your league, the standings, and this week's matchup: daily lineups, streams and trade ideas.", node: <NbaLeague /> }}
+            />
+          }
+        />
       </Routes>
     </>
   );
