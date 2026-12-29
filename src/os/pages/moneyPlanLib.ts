@@ -1,5 +1,5 @@
 /** Shared money-plan types and math for the Plan tab and the printed report. */
-export type Split = { needs: number; wants: number; savings: number };
+export type Split = { needs: number; wants: number; savings: number; transfers?: number };
 export type PlanPool = { _id: string; name: string; kind: string; balance: number; target: number | null; targetDate: string; monthly: number };
 export type PlanData = {
   month: string;
@@ -13,15 +13,17 @@ export type PlanData = {
     wants: number;
     saved: number;
     left: number;
+    transfers: number;
+    cash: number;
     pct: Split & { left: number };
     byCategory: Record<string, number>;
     categories: { key: string; label: string; group: "needs" | "wants"; moved: boolean; average: number; months: number[]; top: { name: string; perMonth: number }[] }[];
-    perMonth: { month: string; income: number; needs: number; wants: number; saved: number; left: number; fromPools: number }[];
+    perMonth: { month: string; income: number; needs: number; wants: number; saved: number; left: number; fromPools: number; transfers: number; cash: number }[];
     notCounted: { cardPayments: { months: number[]; average: number }; transfersOut: { months: number[]; average: number; top: { name: string; perMonth: number }[] } };
   } | null;
   groups: Record<string, "needs" | "wants">;
   current: { split: Split; shares: Record<string, number>; monthlySavings: number } | null;
-  recommended: { split: Split; cushion: number; why: string[]; shares: Record<string, number>; poolWhy: Record<string, string>; emergencyTarget: number | null; cover: number | null } | null;
+  recommended: { split: Split; transfers: number; cushion: number; why: string[]; shares: Record<string, number>; poolWhy: Record<string, string>; emergencyTarget: number | null; cover: number | null } | null;
   mine: { split: Split; shares: Record<string, number> } | null;
   active: { split: Split; shares: Record<string, number>; monthlySavings: number } | null;
   mode: "" | "recommended" | "custom";
