@@ -4,7 +4,22 @@ export type PlanPool = { _id: string; name: string; kind: string; balance: numbe
 export type PlanData = {
   month: string;
   income: number;
-  baseline: { months: number; from: string; to: string; income: number; needs: number; wants: number; saved: number; left: number; pct: Split & { left: number }; byCategory: Record<string, number> } | null;
+  baseline: {
+    months: number;
+    from: string;
+    to: string;
+    income: number;
+    needs: number;
+    wants: number;
+    saved: number;
+    left: number;
+    pct: Split & { left: number };
+    byCategory: Record<string, number>;
+    categories: { key: string; label: string; group: "needs" | "wants"; moved: boolean; average: number; months: number[]; top: { name: string; perMonth: number }[] }[];
+    perMonth: { month: string; income: number; needs: number; wants: number; saved: number; left: number; fromPools: number }[];
+    notCounted: { cardPayments: { months: number[]; average: number }; transfersOut: { months: number[]; average: number; top: { name: string; perMonth: number }[] } };
+  } | null;
+  groups: Record<string, "needs" | "wants">;
   current: { split: Split; shares: Record<string, number>; monthlySavings: number } | null;
   recommended: { split: Split; cushion: number; why: string[]; shares: Record<string, number>; poolWhy: Record<string, string>; emergencyTarget: number | null; cover: number | null } | null;
   mine: { split: Split; shares: Record<string, number> } | null;

@@ -46,6 +46,26 @@ export function SplitBar({ split, income, label, dollars }: { split: Split; inco
   );
 }
 
+/** Each pool's share of the savings, in percent and dollars a month. */
+export function PoolSplit({ pools, shares, monthly }: { pools: PlanPool[]; shares: Record<string, number>; monthly: number }) {
+  if (!pools.length) return null;
+  return (
+    <ul className="os-mo-poolsplit">
+      {pools.map((p, i) => (
+        <li key={p._id}>
+          <span>
+            <i className="os-mo-dot" style={{ background: POOL_COLORS[i % POOL_COLORS.length] }} />
+            {p.name}
+          </span>
+          <span>
+            <strong>{shares[p._id] || 0}%</strong> <span className="os-muted">{usd((monthly * (shares[p._id] || 0)) / 100)}/mo</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function MoneyPlan({ onSaved }: { onSaved: () => void }) {
   const plan = useLoad(() => os.get("/money/plan").then((r) => r.data as PlanData));
   if (plan.error) return <ErrorNote text={plan.error} />;
@@ -145,13 +165,15 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
             <p className="os-small os-muted os-flat">
               {usd(d.baseline.saved)} a month moved to savings; {usd(d.baseline.left)} ({d.baseline.pct.left}%) left in checking without a job.
             </p>
+            <PoolSplit pools={d.pools} shares={d.current!.shares} monthly={d.baseline.saved} />
           </div>
           <div className={d.mode === "recommended" ? "is-active" : ""}>
             <h4>
               My recommendation {d.mode === "recommended" && <span className="os-tag">In use</span>}
             </h4>
             <SplitBar split={rec.split} income={d.income} />
-            <p className="os-small os-muted os-flat">{usd((rec.split.savings / 100) * d.income)} a month into your pools.</p>
+            <p className="os-small os-muted os-flat">{usd((rec.split.savings / 100) * d.income)} a month into your pools:</p>
+            <PoolSplit pools={d.pools} shares={rec.shares} monthly={(rec.split.savings / 100) * d.income} />
           </div>
           <div className={d.mode === "custom" ? "is-active" : ""}>
             <h4>
@@ -161,8 +183,9 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
               <>
                 <SplitBar split={split} income={d.income} />
                 <p className="os-small os-muted os-flat">
-                  {usd((split.savings / 100) * d.income)} a month into your pools.{!d.mine && " Not saved yet."}
+                  {usd((split.savings / 100) * d.income)} a month into your pools{!d.mine ? " (not saved yet)" : ""}:
                 </p>
+                <PoolSplit pools={d.pools} shares={shares} monthly={(split.savings / 100) * d.income} />
               </>
             ) : (
               <p className="os-small os-muted os-flat">Not set. Move the sliders below to try your own split (they start from what you do now), or copy my recommendation and adjust it.</p>
@@ -191,6 +214,8 @@ function PlanBody({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
         </div>
         {msg && <p className="os-small">{msg}</p>}
       </Card>
+
+      <Breakdown d={d} onSaved={onSaved} />
 
       <Card title="Your percentages" sub={d.mine ? "Your saved split. Move these to change it; the charts below update as you go." : "Starts from what you do now. Move these to try your own plan; the charts below update as you go. Save to put it in use."}>
         <div className="os-mo-sliders">
@@ -388,5 +413,125 @@ export function PoolTable({ pools, scenarios, start }: { pools: PlanPool[]; scen
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * What's in needs, wants, savings and unplanned, category by category and
+ * month by month, with where the money went; and what isn't counted at all.
+ * Any category can be moved between needs and wants.
+ */
+function Breakdown({ d, onSaved }: { d: PlanData; onSaved: () => void }) {
+  const b = d.baseline!;
+  const [msg, setMsg] = useState("");
+  const [open, setOpen] = useState<string>("");
+  const move = async (key: string, group: "needs" | "wants") => {
+    try {
+      await os.put("/money/plan", { groups: { ...d.groups, [key]: group } });
+      setMsg("");
+      onSaved();
+    } catch (err) {
+      setMsg(errorText(err, "Couldn't save."));
+    }
+  };
+  const cols = b.perMonth.map((m) => monthName(m.month).split(" ")[0]);
+  const row = (label: string, values: number[], avg: number, cls = "") => (
+    <tr className={cls}>
+      <td>{label}</td>
+      {values.map((v, i) => (
+        <td key={i} className="os-num">
+          {v ? usd(v) : ""}
+        </td>
+      ))}
+      <td className="os-num">
+        <strong>{usd(avg)}</strong>
+      </td>
+    </tr>
+  );
+  const group = (g: "needs" | "wants") => {
+    const cats = b.categories.filter((c) => c.group === g);
+    return (
+      <>
+        {row(g === "needs" ? "Needs" : "Wants", b.perMonth.map((m) => m[g]), b[g], "os-mo-bd__group")}
+        {cats.map((c) => (
+          <tr key={c.key} className="os-mo-bd__cat">
+            <td>
+              <button className="os-link" onClick={() => setOpen(open === c.key ? "" : c.key)} aria-expanded={open === c.key}>
+                {c.label}
+              </button>
+              <select className="os-input os-input--small os-mo-bd__move" value={c.group} onChange={(e) => move(c.key, e.target.value as "needs" | "wants")} aria-label={`${c.label}: need or want`}>
+                <option value="needs">need</option>
+                <option value="wants">want</option>
+              </select>
+              {c.moved && <span className="os-small os-muted"> moved by you</span>}
+              {open === c.key && c.top.length > 0 && (
+                <div className="os-small os-muted">
+                  Mostly: {c.top.map((t) => `${t.name} (${usd(t.perMonth)}/mo)`).join(", ")}
+                </div>
+              )}
+            </td>
+            {c.months.map((v, i) => (
+              <td key={i} className="os-num">
+                {v ? usd(v) : ""}
+              </td>
+            ))}
+            <td className="os-num">{usd(c.average)}</td>
+          </tr>
+        ))}
+      </>
+    );
+  };
+  const nc = b.notCounted;
+  const names = (g: "needs" | "wants") =>
+    b.categories
+      .filter((c) => c.group === g)
+      .map((c) => c.label.toLowerCase())
+      .join(", ") || "nothing yet";
+  return (
+    <Card title="What's in each" sub={`Your last ${b.months} full months, category by category. Tap a category to see where the money went; switch any category between need and want and everything recalculates.`}>
+      <ul className="os-mo-defs">
+        <li>
+          <strong>Needs</strong> (what you have to pay to live and work): {names("needs")}.
+        </li>
+        <li>
+          <strong>Wants</strong> (everything else you choose to spend on): {names("wants")}.
+        </li>
+        <li>
+          <strong>Savings:</strong> money moved into a savings or investing account (including your own linked savings accounts).
+        </li>
+        <li>
+          <strong>Unplanned:</strong> income minus needs, wants and savings. It's what stayed in checking, plus money that left as a transfer (Zelle, Venmo, to another account) that isn't counted as spending.
+        </li>
+      </ul>
+      {msg && <ErrorNote text={msg} />}
+      <div className="os-tr-tablewrap">
+        <table className="os-table os-table--wide os-mo-bd">
+          <thead>
+            <tr>
+              <th />
+              {cols.map((c, i) => (
+                <th key={i} className="os-num">
+                  {c}
+                </th>
+              ))}
+              <th className="os-num">Average</th>
+            </tr>
+          </thead>
+          <tbody>
+            {row("Income", b.perMonth.map((m) => m.income), b.income, "os-mo-bd__income")}
+            {group("needs")}
+            {group("wants")}
+            {row("Savings", b.perMonth.map((m) => m.saved), b.saved, "os-mo-bd__group")}
+            {row("Unplanned", b.perMonth.map((m) => m.left), b.left, "os-mo-bd__group")}
+            {nc.transfersOut.average > 0 && row("  of which sent as transfers", nc.transfersOut.months, nc.transfersOut.average, "os-mo-bd__cat os-muted")}
+          </tbody>
+        </table>
+      </div>
+      <p className="os-small os-muted">
+        Not counted as spending: credit card payments ({usd(nc.cardPayments.average)} a month), because the purchases on the card already are
+        {nc.transfersOut.average > 0 ? `; and transfers out (${usd(nc.transfersOut.average)} a month: ${nc.transfersOut.top.map((t) => `${t.name} ${usd(t.perMonth)}`).join(", ")})` : ""}. Paying for something from a savings pool isn't counted either; it comes out of the pool.
+        {nc.transfersOut.average > 0 ? " If a transfer is really spending (rent paid by Zelle, say), give it a category on the Transactions tab and tick \"always\"." : ""}
+      </p>
+    </Card>
   );
 }

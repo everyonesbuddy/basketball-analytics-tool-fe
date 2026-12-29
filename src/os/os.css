@@ -984,3 +984,14 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
   .os-mo-split__legend i, .os-mo-dot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { margin: 0.5in; }
 }
+
+/* Money plan: breakdown */
+.os-mo-poolsplit { list-style: none; margin: 0; padding: 6px 0 0; border-top: 1px dashed var(--line); display: grid; gap: 3px; font-size: 0.8rem; }
+.os-mo-poolsplit li { display: flex; justify-content: space-between; gap: 8px; }
+.os-mo-defs { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 4px; font-size: 0.86rem; }
+.os-mo-bd td, .os-mo-bd th { font-variant-numeric: tabular-nums; }
+.os-mo-bd__group td { font-weight: 700; background: #f8fafc; }
+.os-mo-bd__income td { font-weight: 700; color: #15803d; }
+.os-mo-bd__cat td:first-child { padding-left: 22px; }
+.os-mo-bd__cat .os-link { font-weight: 500; }
+.os-mo-bd__move { margin-left: 8px; padding: 1px 4px; font-size: 0.75rem; }
