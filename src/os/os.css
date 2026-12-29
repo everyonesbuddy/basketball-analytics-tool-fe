@@ -995,3 +995,5 @@ button.os-chip { cursor: pointer; padding-right: 10px; }
 .os-mo-bd__cat td:first-child { padding-left: 22px; }
 .os-mo-bd__cat .os-link { font-weight: 500; }
 .os-mo-bd__move { margin-left: 8px; padding: 1px 4px; font-size: 0.75rem; }
+.os-mo-bd__cash td { border-top: 2px solid var(--line); }
+.os-mo-bd td .os-small { font-weight: 400; margin-left: 4px; }

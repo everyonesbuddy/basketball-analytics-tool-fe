@@ -98,8 +98,13 @@ export default function MoneyReport() {
             {p.mode === "custom" ? "Our own percentages" : "Following the recommendation"}, planned on {usd(p.income)} a month of income.
             {p.autoFund ? " Transfers to savings are split across the pools automatically." : ""}
           </p>
-          {p.current && <SplitBar split={p.current.split} income={p.baseline?.income || p.income} label={`What we did (last ${p.baseline?.months} months)`} />}
-          <SplitBar split={split} income={p.income} label="The plan" />
+          {p.current && <SplitBar
+              split={{ ...p.current.split, transfers: p.baseline?.pct.transfers }}
+              income={p.baseline?.income || p.income}
+              dollars={p.baseline ? { needs: p.baseline.needs, wants: p.baseline.wants, savings: p.baseline.saved, transfers: p.baseline.transfers, left: p.baseline.cash } : undefined}
+              label={`What we did (last ${p.baseline?.months} months)`}
+            />}
+          <SplitBar split={{ ...split, transfers: p.active ? undefined : p.recommended?.transfers }} income={p.income} label="The plan" />
         </section>
       )}
 
